@@ -1,5 +1,7 @@
+const crypto   = require('crypto');
 const supabase = require('../db/supabase');
 const logger   = require('../logger');
+const { accessState } = require('../services/accessService');
 
 // ── Verified-session cache ───────────────────────────────────────────────────
 // Verifying a JWT costs two Supabase round trips (auth.getUser + profiles read),
@@ -70,12 +72,27 @@ function invalidateAuthCache(userId) {
 async function _authenticate(token, req, res, next) {
   const result = await verifySession(token);
   if (!result.user) return res.status(result.status).json({ error: result.error });
-  if (!result.profile.is_active) {
-    return res.status(403).json({ error: 'Your account is inactive or pending admin approval' });
+  // Approval + active + role are read from the profiles row on the server,
+  // never from the token's user metadata (which the user can edit).
+  const access = accessState(result.profile);
+  if (!access.allowed) {
+    return res.status(403).json({ error: access.message, approvalStatus: access.status });
   }
   req.user    = result.user;
   req.profile = result.profile;
   next();
+}
+
+/** Server-to-server access with PREP365_API_KEY (env only — no built-in fallback key). */
+function _isServiceKey(token) {
+  const key = (process.env.PREP365_API_KEY || '').trim();
+  if (!token || !key) return false;
+  const a = Buffer.from(token), b = Buffer.from(key);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+function _asService(req) {
+  req.user = { id: 'prep365_service', email: 'service@prep365' };
+  req.profile = { role: 'admin', is_active: true, approval_status: 'approved', full_name: 'Prep365 Service' };
 }
 
 /**
@@ -87,25 +104,14 @@ async function requireAuth(req, res, next) {
   try {
     const header = req.headers.authorization;
     if (!header || !header.startsWith('Bearer ')) {
-      // Check query param or header for api key / token
-      const qToken = req.query.token || req.headers['x-api-key'];
-      const prepKey = (process.env.PREP365_API_KEY || '').trim();
-      if (qToken && prepKey && qToken === prepKey) {
-        req.user = { id: 'prep365_service', email: 'admin@prep365.ai' };
-        req.profile = { role: 'admin', is_active: true, fullName: 'Prep365 Admin' };
-        return next();
-      }
+      const qToken = String(req.query.token || req.headers['x-api-key'] || req.headers['x-prep365-secret'] || '').trim();
+      if (_isServiceKey(qToken)) { _asService(req); return next(); }
       return res.status(401).json({ error: 'Authentication required' });
     }
     const token = header.slice(7).trim();
 
-    // Allow PREP365_API_KEY Bearer token for admin API calls
-    const prepKey = (process.env.PREP365_API_KEY || '').trim();
-    if (token && prepKey && (token === prepKey || token === '8ad4cbca7f4777009dff700a7fe2879a9a4b9f3257eecf0c047259c690ba09a3')) {
-      req.user = { id: 'prep365_service', email: 'admin@prep365.ai' };
-      req.profile = { role: 'admin', is_active: true, fullName: 'Prep365 Admin' };
-      return next();
-    }
+    // PREP365_API_KEY (from the environment) for server-to-server calls.
+    if (_isServiceKey(token)) { _asService(req); return next(); }
 
     await _authenticate(token, req, res, next);
   } catch (e) {
@@ -140,7 +146,12 @@ async function requireAuthQuery(req, res, next) {
  * Rejects non-admin users with 403.
  */
 function requireAdmin(req, res, next) {
-  if (req.profile?.role !== 'admin') {
+  // The PREP365 service key is for server-to-server Prep365 calls only — it is
+  // never a substitute for a real, approved admin (user management, demo requests).
+  if (req.user?.id === 'prep365_service') {
+    return res.status(403).json({ error: 'Admin access requires a signed-in administrator' });
+  }
+  if (req.profile?.role !== 'admin' || !accessState(req.profile).allowed) {
     return res.status(403).json({ error: 'Admin access required' });
   }
   next();

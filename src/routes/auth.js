@@ -9,6 +9,7 @@ const router   = express.Router();
 const supabase = require('../db/supabase');
 const { requireAuth, invalidateAuthCache } = require('../middleware/auth');
 const logger   = require('../logger');
+const { approvalSupported, statusOf, syncAuthClaims } = require('../services/accessService');
 
 // Friendly, reusable message for the duplicate-email case
 const DUPLICATE_EMAIL_MSG =
@@ -46,14 +47,33 @@ router.get('/config', (_req, res) => {
   });
 });
 
-// ── POST /auth/signup ── Public registration
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const phoneDigits = p => String(p || '').replace(/\D/g, '');
+const validPhone = p => /^[+\d][\d\s().-]*$/.test(String(p).trim()) && phoneDigits(p).length >= 7 && phoneDigits(p).length <= 15;
+
+// ── POST /auth/signup ── Public registration  { accountType: 'admin' | 'counselor', ... }
+// The browser only chooses WHICH registration path to use; the server decides
+// what that path grants, and neither path ever grants admin rights:
+//   counselor → restricted Counselor role, approved + active immediately.
+//   admin     → pending request: role held at 'counselor', is_active false,
+//               approval_status 'pending'. Unusable until an approved admin
+//               approves it (POST /api/counselors/:id/approve assigns 'admin').
 router.post('/signup', async (req, res) => {
   try {
-    const { fullName, email, password, phone, role = 'admin' } = req.body;
-    if (!fullName?.trim()) return res.status(400).json({ error: 'Full name is required' });
-    if (!email?.trim())    return res.status(400).json({ error: 'Email is required' });
+    const { fullName, email, password, confirmPassword, phone } = req.body || {};
+    const accountType = req.body?.accountType ?? req.body?.role;
+    if (!['admin', 'counselor'].includes(accountType)) {
+      return res.status(400).json({ error: 'Select an account type (Admin or Counselor)' });
+    }
+    const isCounselor = accountType === 'counselor';
+    if (!fullName?.trim() || fullName.trim().length > 120) return res.status(400).json({ error: 'Full name is required' });
+    if (!email?.trim() || !EMAIL_RE.test(email.trim())) return res.status(400).json({ error: 'Enter a valid email address' });
+    if (phone && !validPhone(phone)) return res.status(400).json({ error: 'Enter a valid phone number' });
     if (!password || password.length < 8) {
       return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    }
+    if (confirmPassword !== undefined && confirmPassword !== password) {
+      return res.status(400).json({ error: 'Passwords do not match' });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -77,7 +97,7 @@ router.post('/signup', async (req, res) => {
       email:          normalizedEmail,
       password,
       email_confirm:  true,
-      user_metadata:  { full_name: fullName.trim(), role },
+      user_metadata:  { full_name: fullName.trim() },   // no role: metadata is user-editable
     });
 
     if (authErr) {
@@ -91,91 +111,65 @@ router.post('/signup', async (req, res) => {
       return res.status(500).json({ error: authErr.message });
     }
 
-    // Upsert profile (the trigger may have already created it, but ensure all fields are set)
-    const { data: profile, error: profErr } = await supabase
-      .from('profiles')
-      .upsert({
-        id:        authData.user.id,
-        full_name: fullName.trim(),
-        email:     normalizedEmail,
-        role,
-        phone:     (phone || '').trim(),
-        is_active: role !== 'admin', // New admins start as inactive/unapproved
-      }, { onConflict: 'id' })
-      .select()
-      .single();
-
-    if (profErr) return res.status(500).json({ error: profErr.message });
-
-    logger.info(`User registered publicly: ${email} (${role})`);
-    res.status(201).json({
-      id:       profile.id,
-      fullName: profile.full_name,
-      email:    profile.email,
-      role:     profile.role,
-    });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
-});
-
-// ── POST /auth/bootstrap ── Create a default admin user if none exists
-router.post('/bootstrap', async (req, res) => {
-  try {
-    const defaultEmail = 'admin@aiprep365.com';
-    const defaultPassword = 'Password123!';
-    const defaultName = 'Default Admin';
-
-    // Check if any admin exists first or if this specific email exists
-    const { data: profiles } = await supabase.from('profiles').select('id').eq('email', defaultEmail);
-    
-    if (profiles && profiles.length > 0) {
-      return res.json({ ok: true, message: 'Default admin already exists', email: defaultEmail, password: defaultPassword });
-    }
-
-    // Create the user
-    const { data: authData, error: authErr } = await supabase.auth.admin.createUser({
-      email:          defaultEmail,
-      password:       defaultPassword,
-      email_confirm:  true,
-      user_metadata:  { full_name: defaultName, role: 'admin' },
-    });
-
-    if (authErr) {
-      // If user exists in Auth but not profiles (e.g. state mismatch)
-      if (authErr.message?.includes('already registered')) {
-        return res.json({ ok: true, message: 'Auth user exists', email: defaultEmail, password: defaultPassword });
-      }
-      return res.status(500).json({ error: authErr.message });
-    }
-
-    // Ensure profile is created
-    await supabase.from('profiles').upsert({
+    // Before the approval migration runs, the legacy form of a pending admin
+    // request (role admin + inactive) is also treated as pending.
+    const withApproval = await approvalSupported();
+    const row = {
       id:        authData.user.id,
-      full_name: defaultName,
-      email:     defaultEmail,
-      role:      'admin',
-      phone:     '',
-    }, { onConflict: 'id' });
+      full_name: fullName.trim(),
+      email:     normalizedEmail,
+      phone:     (phone || '').trim(),
+      ...(isCounselor
+        ? { role: 'counselor', is_active: true, ...(withApproval ? { approval_status: 'approved', requested_role: 'counselor' } : {}) }
+        : { is_active: false, ...(withApproval ? { role: 'counselor', requested_role: 'admin', approval_status: 'pending' } : { role: 'admin' }) }),
+    };
+    const { data: profile, error: profErr } = await supabase
+      .from('profiles').upsert(row, { onConflict: 'id' }).select().single();
 
-    logger.info(`Default admin bootstrapped successfully: ${defaultEmail}`);
-    res.json({ ok: true, message: 'Default admin created', email: defaultEmail, password: defaultPassword });
+    if (profErr) {
+      // Don't leave a login without a profile behind.
+      await supabase.auth.admin.deleteUser(authData.user.id).catch(() => {});
+      return res.status(500).json({ error: 'Could not create your account. Please try again.' });
+    }
+    await syncAuthClaims(profile.id, profile);
+
+    if (isCounselor) {
+      logger.info(`Counselor self-registered: profile ${profile.id} (active)`);
+      return res.status(201).json({
+        ok: true,
+        accountType: 'counselor',
+        approvalStatus: 'approved',
+        message: 'Your Counselor account is ready.',
+      });
+    }
+    logger.info(`Admin access requested: profile ${profile.id} (pending approval)`);
+    res.status(201).json({
+      ok: true,
+      accountType: 'admin',
+      approvalStatus: 'pending',
+      message: 'Your Admin registration has been submitted. You will be able to log in once an existing administrator approves your request.',
+    });
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    logger.error('signup failed', { msg: e.message });
+    res.status(500).json({ error: 'Registration failed. Please try again.' });
   }
 });
 
-// ── GET /auth/me ── current user + profile
+// (The old public POST /auth/bootstrap — which created or revealed a default
+//  admin with a fixed password — has been removed.)
+
+// ── GET /auth/me ── current user + profile (only reachable when approved)
 router.get('/me', requireAuth, (req, res) => {
   const p = req.profile;
   res.json({
-    id:        req.user.id,
-    email:     req.user.email,
-    fullName:  p.full_name,
-    role:      p.role,
-    phone:     p.phone,
-    isActive:  p.is_active,
-    createdAt: p.created_at,
+    id:             req.user.id,
+    email:          req.user.email,
+    fullName:       p.full_name,
+    role:           p.role,
+    phone:          p.phone,
+    isActive:       p.is_active,
+    approvalStatus: statusOf(p),
+    createdAt:      p.created_at,
   });
 });
 

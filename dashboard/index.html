@@ -4339,7 +4339,52 @@
     .c-btn-assign { background: #ECFDF5 !important; color: #047857 !important; border-color: #A7F3D0 !important; }
     .c-btn-toggle { background: #FFFBEB !important; color: #B45309 !important; border-color: #FDE68A !important; }
     .c-btn-del    { background: #FEF2F2 !important; color: #B91C1C !important; border-color: #FECACA !important; }
+    .c-btn-approve { background: #059669 !important; color: #FFFFFF !important; border-color: #059669 !important; }
+    .c-btn-reject  { background: #FFFFFF !important; color: #B91C1C !important; border-color: #FECACA !important; }
     .c-btn:hover  { filter: brightness(0.96); }
+    .approval-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+    /* ─── Pending access requests (Counselors page) ─── */
+    .access-requests { margin-bottom: 16px; border: 1px solid #FDE68A !important; background: #FFFDF5 !important; }
+    .access-requests .ar-head { padding: 14px 18px 6px; }
+    .access-requests .ar-title { font-size: 15px; font-weight: 700; color: #0F172A; display: flex; align-items: center; gap: 8px; }
+    .access-requests .ar-count { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: #F59E0B; color: #fff; font-size: 12px; display: inline-grid; place-items: center; }
+    .access-requests .ar-sub { font-size: 12.5px; color: #64748B; margin-top: 2px; }
+    .ar-row { display: grid; grid-template-columns: minmax(180px, 1.3fr) minmax(160px, 1fr) auto; gap: 12px; align-items: center; padding: 12px 18px; border-top: 1px solid #FEF3C7; }
+    .ar-meta { font-size: 13px; color: #475569; }
+    .ar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    @media (max-width: 760px) { .ar-row { grid-template-columns: 1fr; } }
+
+    /* ─── Demo Requests ─── */
+    .dr-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 14px; }
+    .dr-toolbar .dr-f { display: flex; flex-direction: column; gap: 4px; }
+    .dr-toolbar label { font-size: 12px; font-weight: 600; color: #475569; }
+    .dr-toolbar input, .dr-toolbar select { height: 38px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 8px; background: #fff; color: #0F172A; font: inherit; font-size: 13.5px; }
+    .dr-toolbar .dr-search { flex: 1 1 240px; }
+    .dr-toolbar .dr-search input { width: 100%; }
+    .dr-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .dr-chip { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid #E2E8F0; background: #fff; color: #334155; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .dr-chip b { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: #F1F5F9; color: #475569; }
+    .dr-chip.active { background: #2563EB; border-color: #2563EB; color: #fff; }
+    .dr-chip.active b { background: rgba(255,255,255,.22); color: #fff; }
+    .dr-table { width: 100%; border-collapse: collapse; }
+    .dr-table th { text-align: left; font-size: 12px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: .03em; padding: 10px 14px; background: #F8FAFC; border-bottom: 1px solid #E2E8F0; white-space: nowrap; }
+    .dr-table td { padding: 12px 14px; border-bottom: 1px solid #F1F5F9; font-size: 13.5px; color: #0F172A; vertical-align: top; }
+    .dr-table tr:hover td { background: #FAFCFF; }
+    .dr-msg { max-width: 340px; color: #475569; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .dr-table select.dr-status { width: auto !important; min-width: 128px !important; height: 32px !important; padding: 0 28px 0 10px !important; border-radius: 8px !important; border: 1px solid #CBD5E1; font-family: inherit !important; font-size: 12.5px !important; font-weight: 600 !important; background-color: #fff; }`n    #drmNotes { font-family: inherit !important; font-size: 14px !important; }
+    .dr-table select.dr-status.s-new { color: #1D4ED8; border-color: #BFDBFE; background: #EFF6FF; }
+    .dr-table select.dr-status.s-contacted { color: #B45309; border-color: #FDE68A; background: #FFFBEB; }
+    .dr-table select.dr-status.s-converted { color: #047857; border-color: #A7F3D0; background: #ECFDF5; }
+    .dr-table select.dr-status.s-closed { color: #475569; border-color: #E2E8F0; background: #F8FAFC; }
+    .dr-actions { display: flex; gap: 6px; white-space: nowrap; }
+    .dr-pager { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; font-size: 13px; color: #475569; }
+    .dr-empty { text-align: center; color: #64748B; padding: 40px 16px; }
+    .dr-setup { padding: 14px 16px; border-radius: 10px; background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; font-size: 13.5px; margin-bottom: 14px; }
+    .dr-modal-grid { display: grid; grid-template-columns: 120px 1fr; gap: 8px 14px; font-size: 14px; margin-bottom: 16px; }
+    .dr-modal-grid dt { color: #64748B; font-weight: 600; }
+    .dr-modal-grid dd { color: #0F172A; word-break: break-word; white-space: pre-wrap; }
+    .dr-wrap-scroll { overflow-x: auto; }
     td:has(> .c-avatar) { white-space: nowrap !important; }
 
     /* Toast: fully hidden until shown (an empty toast used to peek in the corner) */
@@ -4484,7 +4529,10 @@
             <svg class="fi" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:12px;flex-shrink:0"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg><span class="nav-label">Billing</span>
           </a>
           <a data-view="counselors" onclick="showView('counselors')">
-            <svg class="fi" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:12px;flex-shrink:0"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg><span class="nav-label">Counselors</span>
+            <svg class="fi" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:12px;flex-shrink:0"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg><span class="nav-label">Counselors</span><span class="nav-badge" id="navPendingAccessCount" style="display:none">0</span>
+          </a>
+          <a data-view="demorequests" onclick="showView('demorequests')">
+            <svg class="fi" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:12px;flex-shrink:0"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="m9 16 2 2 4-4"></path></svg><span class="nav-label">Demo Requests</span><span class="nav-badge" id="navDemoNewCount" style="display:none">0</span>
           </a>
           <a data-view="settings" onclick="showView('settings')">
             <svg class="fi" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:12px;flex-shrink:0"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg><span class="nav-label">Settings</span>
@@ -5724,13 +5772,26 @@
               </div>
             </div>
 
+            <!-- Access requests waiting for approval -->
+            <div class="ov-card access-requests" id="accessRequestsCard" style="display:none">
+              <div class="ar-head">
+                <div>
+                  <div class="ar-title">Pending access requests <span class="ar-count" id="accessRequestsCount">0</span></div>
+                  <div class="ar-sub">Admin registrations from the Sign Up page. They cannot sign in until you approve them; approving grants Admin access.</div>
+                </div>
+              </div>
+              <div id="accessRequestsList"></div>
+            </div>
+
             <!-- Toolbar -->
             <div class="counselor-toolbar">
               <input type="text" id="counselorSearch" placeholder="🔍 Search counselors…" oninput="filterCounselors()">
               <select id="counselorFilter" onchange="filterCounselors()">
                 <option value="">All Status</option>
                 <option value="active">Active Only</option>
-                <option value="inactive">Inactive Only</option>
+                <option value="inactive">Inactive / Deactivated</option>
+                <option value="pending">Pending Approval</option>
+                <option value="rejected">Rejected</option>
               </select>
               <select id="counselorRoleFilter" onchange="filterCounselors()">
                 <option value="">All Roles</option>
@@ -5762,6 +5823,57 @@
                 </table>
               </div>
             </div>
+        </section>
+
+        <!-- ─── DEMO REQUESTS (admin) ─── -->
+        <section class="view" id="view-demorequests">
+          <div class="an-page">
+            <div class="an-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+              <div>
+                <h2 class="an-title">Book a Demo Requests</h2>
+                <p class="an-sub">Every Book a Demo form submitted on the website</p>
+              </div>
+              <div style="display:flex;gap:8px">
+                <button class="btn btn-secondary btn-sm" onclick="loadDemoRequests()">↻ Refresh</button>
+                <button class="btn btn-primary btn-sm" onclick="exportDemoRequests()">⬇ Export CSV</button>
+              </div>
+            </div>
+
+            <div class="dr-setup" id="drSetup" style="display:none"></div>
+
+            <div class="dr-chips" id="drChips"></div>
+
+            <div class="dr-toolbar">
+              <div class="dr-f dr-search">
+                <label for="drSearch">Search</label>
+                <input type="search" id="drSearch" placeholder="Name, email or phone" oninput="debouncedDemoSearch()">
+              </div>
+              <div class="dr-f">
+                <label for="drFrom">From</label>
+                <input type="date" id="drFrom" onchange="loadDemoRequests(1)">
+              </div>
+              <div class="dr-f">
+                <label for="drTo">To</label>
+                <input type="date" id="drTo" onchange="loadDemoRequests(1)">
+              </div>
+              <div class="dr-f">
+                <label>&nbsp;</label>
+                <button class="btn btn-secondary btn-sm" style="height:38px" onclick="clearDemoFilters()">Clear filters</button>
+              </div>
+            </div>
+
+            <div class="ov-card">
+              <div class="ov-card-body dr-wrap-scroll" style="padding:0">
+                <table class="dr-table">
+                  <thead>
+                    <tr><th>Name</th><th>Email</th><th>Phone</th><th>Message</th><th>Submitted At</th><th>Status</th><th>Actions</th></tr>
+                  </thead>
+                  <tbody id="drBody"><tr><td colspan="7" class="dr-empty">Loading…</td></tr></tbody>
+                </table>
+              </div>
+              <div class="dr-pager" id="drPager"></div>
+            </div>
+          </div>
         </section>
 
         <!-- ─── CALLBACK REQUESTS ─── -->
@@ -6239,6 +6351,43 @@
   </div>
 
   <!-- ─── Add / Edit Counselor Modal ─── -->
+  <div class="modal-bg" id="demoRequestModal" onclick="if(event.target===this)closeDemoRequest()">
+    <div class="modal" style="max-width:600px">
+      <div class="modal-header">
+        <div>
+          <h2>Demo Request</h2>
+          <div class="sub" id="drmSubmitted"></div>
+        </div>
+        <button class="modal-close" onclick="closeDemoRequest()">✕</button>
+      </div>
+      <div class="modal-body">
+        <dl class="dr-modal-grid">
+          <dt>Name</dt><dd id="drmName"></dd>
+          <dt>Email</dt><dd id="drmEmail"></dd>
+          <dt>Phone</dt><dd id="drmPhone"></dd>
+          <dt>Message</dt><dd id="drmMessage"></dd>
+        </dl>
+        <div class="form-row">
+          <label for="drmStatus">Status</label>
+          <select id="drmStatus">
+            <option value="new">New</option>
+            <option value="contacted">Contacted</option>
+            <option value="converted">Converted</option>
+            <option value="closed">Closed</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label for="drmNotes">Internal follow-up notes</label>
+          <textarea id="drmNotes" rows="4" maxlength="5000" placeholder="Only admins can see these notes"></textarea>
+        </div>
+        <div style="display:flex;justify-content:space-between;gap:8px;margin-top:8px">
+          <button class="btn btn-secondary" style="color:#B91C1C" onclick="deleteDemoRequest(_drCurrentId)">🗑️ Delete</button>
+          <button class="btn btn-primary" id="drmSave" onclick="saveDemoRequest()">💾 Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-bg" id="counselorFormModal" onclick="if(event.target===this)closeCounselorForm()">
     <div class="modal" style="max-width:560px">
       <div class="modal-header">
@@ -6964,8 +7113,9 @@
 
         if (isCounselor) {
           // Counselors: restricted access (own leads, no billing, no counselors, no branding)
-          document.querySelectorAll('.nav a[data-view="counselors"], .nav a[data-view="billing"]').forEach(el => {
-            el.style.display = 'none';
+          // !important: theme rules on .nav a override a plain inline display.
+          document.querySelectorAll('.nav a[data-view="counselors"], .nav a[data-view="billing"], .nav a[data-view="demorequests"]').forEach(el => {
+            el.style.setProperty('display', 'none', 'important');
           });
           document.querySelectorAll('.admin-only-btn, .admin-only').forEach(el => {
             el.style.display = 'none';
@@ -6977,8 +7127,8 @@
           if (roleSub) roleSub.textContent = 'Counselor Portal';
         } else {
           // Admin: full access
-          document.querySelectorAll('.nav a[data-view="counselors"], .nav a[data-view="billing"]').forEach(el => {
-            el.style.display = '';
+          document.querySelectorAll('.nav a[data-view="counselors"], .nav a[data-view="billing"], .nav a[data-view="demorequests"]').forEach(el => {
+            el.style.removeProperty('display');
           });
           document.querySelectorAll('.admin-only-btn, .admin-only').forEach(el => {
             el.style.display = 'inline-block';
@@ -7003,6 +7153,7 @@
 
           // Preload branding settings
           loadBrandingInSettings();
+          refreshAdminBadges();
         }
 
         // Apply dynamic brand title
@@ -7254,20 +7405,238 @@
     let _assignTarget = null; // { id, name }
     let _allLeads = [];
 
+    // fetch() + throw on HTTP errors, so failures are never reported as success.
+    async function fetchJson(url, opts) {
+      const res = await fetch(url, opts);
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || res.statusText || 'Request failed');
+      return body;
+    }
+
+    const APPROVAL_LABELS = {
+      pending:     ['Pending Approval', '#B45309', '#FEF3C7'],
+      approved:    ['Active',           '#047857', '#D1FAE5'],
+      rejected:    ['Rejected',         '#B91C1C', '#FEE2E2'],
+      deactivated: ['Deactivated',      '#475569', '#E2E8F0'],
+    };
+    function approvalOf(c) { return c.approvalStatus || (c.isActive ? 'approved' : 'deactivated'); }
+    function approvalBadge(c) {
+      const [lbl, fg, bg] = APPROVAL_LABELS[approvalOf(c)] || APPROVAL_LABELS.deactivated;
+      return `<span class="approval-badge" style="color:${fg};background:${bg}">${lbl}</span>`;
+    }
+
     async function loadCounselors() {
       try {
-        const data = await fetch('/api/counselors').then(r => r.json());
+        const data = await fetchJson('/api/counselors');
         _allCounselors = Array.isArray(data) ? data : [];
         renderCounselorStats(_allCounselors);
-        renderCounselorTable(_allCounselors);
+        renderAccessRequests(_allCounselors);
+        setNavBadge('navPendingAccessCount', _allCounselors.filter(c => approvalOf(c) === 'pending').length);
+        filterCounselors();
       } catch (e) {
         toast('Failed to load counselors: ' + e.message, 'error');
       }
     }
 
+    function renderAccessRequests(list) {
+      const pending = list.filter(c => approvalOf(c) === 'pending');
+      const card = document.getElementById('accessRequestsCard');
+      card.style.display = pending.length ? '' : 'none';
+      document.getElementById('accessRequestsCount').textContent = pending.length;
+      document.getElementById('accessRequestsList').innerHTML = pending.map(c => {
+        const role = c.requestedRole === 'admin' ? 'Admin' : 'Counselor';
+        return `<div class="ar-row">
+          <div class="ar-who">
+            <div style="font-weight:600">${esc(c.fullName || '—')}</div>
+            <div style="color:var(--muted);font-size:12px">${esc(c.email || '')}${c.phone ? ' · ' + esc(c.phone) : ''}</div>
+          </div>
+          <div class="ar-meta">Requested <strong>${role}</strong> · ${c.createdAt ? new Date(c.createdAt).toLocaleString() : ''}</div>
+          <div class="ar-actions">
+            <button class="c-btn c-btn-approve" onclick="approveAccount('${c.id}', '${c.requestedRole || 'admin'}')">✓ Approve as ${role}</button>
+            <button class="c-btn c-btn-reject" onclick="rejectAccount('${c.id}')">✕ Reject</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    async function approveAccount(id, role) {
+      const c = _allCounselors.find(x => x.id === id);
+      const roleLbl = role === 'admin' ? 'Admin' : 'Counselor';
+      if (!confirm(`Approve ${c?.fullName || 'this account'} as ${roleLbl}?\n\n${role === 'admin' ? 'They will get full Admin access, including settings, billing and user management.' : 'They will get Counselor access.'}`)) return;
+      try {
+        await fetchJson(`/api/counselors/${id}/approve`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role }) });
+        toast(`✅ Approved as ${roleLbl}. They can now sign in with their email and password.`, 'success');
+        loadCounselors();
+      } catch (e) { toast('❌ ' + e.message, 'error'); }
+    }
+
+    async function rejectAccount(id) {
+      const c = _allCounselors.find(x => x.id === id);
+      if (!confirm(`Reject the access request from ${c?.fullName || 'this person'}? They will not be able to sign in.`)) return;
+      try {
+        await fetchJson(`/api/counselors/${id}/reject`, { method: 'POST' });
+        toast('Request rejected', 'success');
+        loadCounselors();
+      } catch (e) { toast('❌ ' + e.message, 'error'); }
+    }
+
+    // ═══════════════ DEMO REQUESTS (admin) ═══════════════
+    const DR_STATUSES = [['', 'All'], ['new', 'New'], ['contacted', 'Contacted'], ['converted', 'Converted'], ['closed', 'Closed']];
+    let _drStatus = '', _drPage = 1, _drRows = [], _drCurrentId = null, _drSearchTimer = null;
+    const DR_LIMIT = 25;
+
+    function drQuery(extra = {}) {
+      const q = new URLSearchParams();
+      const search = document.getElementById('drSearch').value.trim();
+      const from = document.getElementById('drFrom').value;
+      const to = document.getElementById('drTo').value;
+      if (search) q.set('search', search);
+      if (_drStatus) q.set('status', _drStatus);
+      // Dates are the admin's local calendar days → send exact local-day bounds.
+      if (from) q.set('from', new Date(from + 'T00:00:00').toISOString());
+      if (to) q.set('to', new Date(to + 'T23:59:59.999').toISOString());
+      Object.entries(extra).forEach(([k, v]) => q.set(k, v));
+      return q.toString();
+    }
+
+    function debouncedDemoSearch() {
+      clearTimeout(_drSearchTimer);
+      _drSearchTimer = setTimeout(() => loadDemoRequests(1), 300);
+    }
+    function clearDemoFilters() {
+      document.getElementById('drSearch').value = '';
+      document.getElementById('drFrom').value = '';
+      document.getElementById('drTo').value = '';
+      _drStatus = '';
+      loadDemoRequests(1);
+    }
+    function setDemoStatusFilter(s) { _drStatus = s; loadDemoRequests(1); }
+
+    async function loadDemoRequests(page) {
+      if (page) _drPage = page;
+      const body = document.getElementById('drBody');
+      try {
+        const d = await fetchJson('/api/demo-requests?' + drQuery({ page: _drPage, limit: DR_LIMIT }));
+        const setup = document.getElementById('drSetup');
+        setup.style.display = d.setupRequired ? '' : 'none';
+        setup.textContent = d.setupRequired ? '⚠️ ' + d.message : '';
+        const counts = d.counts || {};
+        document.getElementById('drChips').innerHTML = DR_STATUSES.map(([k, lbl]) =>
+          `<button type="button" class="dr-chip ${_drStatus === k ? 'active' : ''}" onclick="setDemoStatusFilter('${k}')">${lbl} <b>${counts[k || 'all'] || 0}</b></button>`).join('');
+        setNavBadge('navDemoNewCount', counts.new || 0);
+        _drRows = d.requests || [];
+        if (!_drRows.length) {
+          body.innerHTML = `<tr><td colspan="7" class="dr-empty">${d.setupRequired ? 'Demo requests will appear here once the database is set up.' : 'No demo requests match these filters.'}</td></tr>`;
+        } else {
+          body.innerHTML = _drRows.map(r => `<tr>
+            <td data-label="Name" style="font-weight:600;white-space:nowrap">${esc(r.fullName)}</td>
+            <td data-label="Email"><a href="mailto:${encodeURIComponent(r.email)}" style="color:#2563EB">${esc(r.email)}</a></td>
+            <td data-label="Phone" style="white-space:nowrap"><a href="tel:${esc(r.phone.replace(/[^\d+]/g, ''))}" style="color:inherit">${esc(r.phone)}</a></td>
+            <td data-label="Message"><div class="dr-msg" title="${esc(r.message)}">${esc(r.message)}</div></td>
+            <td data-label="Submitted At" style="white-space:nowrap;color:#475569">${new Date(r.createdAt).toLocaleString()}</td>
+            <td data-label="Status"><select class="dr-status s-${r.status}" onchange="updateDemoStatus('${r.id}', this)">
+              ${DR_STATUSES.slice(1).map(([k, lbl]) => `<option value="${k}" ${r.status === k ? 'selected' : ''}>${lbl}</option>`).join('')}
+            </select></td>
+            <td data-label="Actions"><div class="dr-actions">
+              <button class="c-btn c-btn-edit" onclick="openDemoRequest('${r.id}')">View</button>
+              <button class="c-btn c-btn-del" onclick="deleteDemoRequest('${r.id}')">Delete</button>
+            </div></td>
+          </tr>`).join('');
+        }
+        const total = d.total || 0, pages = Math.max(1, Math.ceil(total / DR_LIMIT));
+        document.getElementById('drPager').innerHTML = total ? `
+          <span>${(_drPage - 1) * DR_LIMIT + 1}–${Math.min(_drPage * DR_LIMIT, total)} of ${total}</span>
+          <span style="display:flex;gap:6px">
+            <button class="btn btn-secondary btn-sm" ${_drPage <= 1 ? 'disabled' : ''} onclick="loadDemoRequests(${_drPage - 1})">← Prev</button>
+            <button class="btn btn-secondary btn-sm" ${_drPage >= pages ? 'disabled' : ''} onclick="loadDemoRequests(${_drPage + 1})">Next →</button>
+          </span>` : '';
+      } catch (e) {
+        body.innerHTML = `<tr><td colspan="7" class="dr-empty">Could not load demo requests: ${esc(e.message)}</td></tr>`;
+      }
+    }
+
+    async function updateDemoStatus(id, sel) {
+      const prev = (_drRows.find(r => r.id === id) || {}).status;
+      try {
+        await fetchJson(`/api/demo-requests/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: sel.value }) });
+        toast('Status updated', 'success');
+        loadDemoRequests();
+      } catch (e) {
+        if (prev) sel.value = prev;
+        toast('❌ ' + e.message, 'error');
+      }
+    }
+
+    async function openDemoRequest(id) {
+      try {
+        const r = await fetchJson(`/api/demo-requests/${id}`);
+        _drCurrentId = r.id;
+        document.getElementById('drmSubmitted').textContent = 'Submitted ' + new Date(r.createdAt).toLocaleString();
+        document.getElementById('drmName').textContent = r.fullName;
+        document.getElementById('drmEmail').textContent = r.email;
+        document.getElementById('drmPhone').textContent = r.phone;
+        document.getElementById('drmMessage').textContent = r.message;
+        document.getElementById('drmStatus').value = r.status;
+        document.getElementById('drmNotes').value = r.adminNotes || '';
+        document.getElementById('demoRequestModal').classList.add('active');
+      } catch (e) { toast('❌ ' + e.message, 'error'); }
+    }
+    function closeDemoRequest() {
+      document.getElementById('demoRequestModal').classList.remove('active');
+      _drCurrentId = null;
+    }
+    async function saveDemoRequest() {
+      if (!_drCurrentId) return;
+      const btn = document.getElementById('drmSave');
+      btn.disabled = true;
+      try {
+        await fetchJson(`/api/demo-requests/${_drCurrentId}`, {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: document.getElementById('drmStatus').value, adminNotes: document.getElementById('drmNotes').value }),
+        });
+        toast('✅ Demo request saved', 'success');
+        closeDemoRequest();
+        loadDemoRequests();
+      } catch (e) { toast('❌ ' + e.message, 'error'); }
+      finally { btn.disabled = false; }
+    }
+    async function deleteDemoRequest(id) {
+      if (!id) return;
+      const r = _drRows.find(x => x.id === id);
+      if (!confirm(`Delete the demo request${r ? ' from ' + r.fullName : ''}? This cannot be undone.`)) return;
+      try {
+        await fetchJson(`/api/demo-requests/${id}`, { method: 'DELETE' });
+        toast('Demo request deleted', 'success');
+        if (_drCurrentId === id) closeDemoRequest();
+        loadDemoRequests();
+      } catch (e) { toast('❌ ' + e.message, 'error'); }
+    }
+    async function exportDemoRequests() {
+      try {
+        const res = await fetch('/api/demo-requests/export.csv?' + drQuery());
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+        downloadBlob(await res.blob(), `demo_requests_${new Date().toISOString().slice(0, 10)}.csv`);
+      } catch (e) { toast('❌ Export failed: ' + e.message, 'error'); }
+    }
+
+    function setNavBadge(id, n) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = n;
+      el.style.display = n > 0 ? '' : 'none';
+    }
+    // Sidebar counts for admins: new demo requests + pending access requests.
+    async function refreshAdminBadges() {
+      if (window._currentUser?.role !== 'admin') return;
+      fetchJson('/api/demo-requests/summary').then(d => setNavBadge('navDemoNewCount', d.new || 0)).catch(() => {});
+      fetchJson('/api/counselors').then(list => setNavBadge('navPendingAccessCount',
+        (list || []).filter(c => approvalOf(c) === 'pending').length)).catch(() => {});
+    }
+    setInterval(refreshAdminBadges, 60 * 1000);
+
     function renderCounselorStats(list) {
       const total = list.length;
-      const active = list.filter(c => c.isActive).length;
+      const active = list.filter(c => approvalOf(c) === 'approved').length;
       const leads = list.reduce((s, c) => s + (c.leadsCount || 0), 0);
       document.getElementById('cst_total').textContent = total;
       document.getElementById('cst_active').textContent = active;
@@ -7285,8 +7654,13 @@
       tbody.innerHTML = list.map(c => {
         const initials = (c.fullName || c.email).split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
         const roleLbl = c.role === 'admin' ? '<span class="user-role-badge admin">Admin</span>' : '<span class="user-role-badge counselor">Counselor</span>';
-        const statusLbl = c.isActive ? '<span class="status-active">Active</span>' : '<span class="status-inactive">Inactive</span>';
-        const toggleLbl = c.isActive ? 'Deactivate' : 'Activate';
+        const status = approvalOf(c);
+        const statusLbl = approvalBadge(c);
+        const isSelf = c.id === window._currentUser?.id;
+        const toggleBtn = status === 'pending'
+          ? `<button class="c-btn c-btn-approve" onclick="approveAccount('${c.id}','${c.requestedRole || c.role}')">✓ Approve</button>
+             <button class="c-btn c-btn-reject" onclick="rejectAccount('${c.id}')">✕ Reject</button>`
+          : (isSelf ? '' : `<button class="c-btn c-btn-toggle" onclick="toggleCounselorActive('${c.id}',${status === 'approved'})">${status === 'approved' ? 'Deactivate' : 'Activate'}</button>`);
         return `<tr>
       <td><span class="c-avatar">${esc(initials)}</span><div style="display:inline-block;vertical-align:middle"><div style="font-weight:600">${esc(c.fullName)}</div><div style="color:var(--muted);font-size:12px">${esc(c.email)}</div></div></td>
       <td>${roleLbl}</td>
@@ -7295,10 +7669,10 @@
       <td>${statusLbl}</td>
       <td><div class="c-actions">
         <button class="c-btn c-btn-edit"   onclick="openCounselorForm('${c.id}')">✏️ Edit</button>
-        <button class="c-btn c-btn-stats"  onclick="viewCounselorStats('${c.id}','${esc(c.fullName)}','${esc(c.email)}')">📊 Stats</button>
-        <button class="c-btn c-btn-assign" onclick="openAssignLeads('${c.id}','${esc(c.fullName)}')">📋 Assign</button>
-        <button class="c-btn c-btn-toggle" onclick="toggleCounselorActive('${c.id}',${c.isActive})">${toggleLbl}</button>
-        <button class="c-btn c-btn-del"    onclick="deleteCounselor('${c.id}','${esc(c.fullName)}')">🗑️</button>
+        <button class="c-btn c-btn-stats"  onclick="viewCounselorStats('${c.id}',${jsArg(c.fullName)},${jsArg(c.email)})">📊 Stats</button>
+        <button class="c-btn c-btn-assign" onclick="openAssignLeads('${c.id}',${jsArg(c.fullName)})">📋 Assign</button>
+        ${toggleBtn}
+        ${isSelf ? '' : `<button class="c-btn c-btn-del" onclick="deleteCounselor('${c.id}',${jsArg(c.fullName)})">🗑️</button>`}
       </div></td>
     </tr>`;
       }).join('');
@@ -7310,9 +7684,11 @@
       const role = document.getElementById('counselorRoleFilter').value;
       const filtered = _allCounselors.filter(c => {
         const matchSearch = !search || c.fullName.toLowerCase().includes(search) || c.email.toLowerCase().includes(search);
+        const st = approvalOf(c);
         const matchActive = !active ||
-          (active === 'active' && c.isActive) ||
-          (active === 'inactive' && !c.isActive);
+          (active === 'active' && st === 'approved') ||
+          (active === 'inactive' && st === 'deactivated') ||
+          (active === st);
         const matchRole = !role || c.role === role;
         return matchSearch && matchActive && matchRole;
       });
@@ -7368,7 +7744,7 @@
 
       try {
         if (id) {
-          await fetch(`/api/counselors/${id}`, {
+          await fetchJson(`/api/counselors/${id}`, {
             method: 'PATCH', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ fullName, phone, role }),
           });
@@ -7376,7 +7752,7 @@
         } else {
           if (!email) { toast('Email is required', 'error'); btn.disabled = false; btn.textContent = '💾 Create Counselor'; return; }
           if (password.length < 8) { toast('Password min 8 chars', 'error'); btn.disabled = false; btn.textContent = '💾 Create Counselor'; return; }
-          await fetch('/api/counselors', {
+          await fetchJson('/api/counselors', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ fullName, email, password, phone, role }),
           });
@@ -7393,19 +7769,20 @@
     async function deleteCounselor(id, name) {
       if (!confirm(`Delete counselor "${name}"? This cannot be undone.`)) return;
       try {
-        await fetch(`/api/counselors/${id}`, { method: 'DELETE' });
+        await fetchJson(`/api/counselors/${id}`, { method: 'DELETE' });
         toast(`✅ ${name} deleted`, 'success');
         loadCounselors();
       } catch (e) { toast('❌ ' + e.message, 'error'); }
     }
 
     async function toggleCounselorActive(id, currentlyActive) {
+      if (currentlyActive && !confirm('Deactivate this account? They will be signed out and cannot sign in until reactivated.')) return;
       try {
-        await fetch(`/api/counselors/${id}`, {
+        await fetchJson(`/api/counselors/${id}`, {
           method: 'PATCH', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ isActive: !currentlyActive }),
         });
-        toast(currentlyActive ? 'Counselor deactivated' : 'Counselor activated', 'success');
+        toast(currentlyActive ? 'Account deactivated' : 'Account activated', 'success');
         loadCounselors();
       } catch (e) { toast('❌ ' + e.message, 'error'); }
     }
@@ -7678,7 +8055,7 @@
 
     function showView(name, tab) {
       // Role-based route guard for Counselors
-      if ((name === 'counselors' || name === 'billing') && window._currentUser?.role === 'counselor') {
+      if ((name === 'counselors' || name === 'billing' || name === 'demorequests') && window._currentUser?.role !== 'admin') {
         toast('Access restricted: Only administrators can access this section', 'warning');
         name = 'overview';
       }
@@ -7727,6 +8104,7 @@
         prep365: 'Prep365 Student Check-ins',
         classes: 'Classes / Groups',
         counselors: 'Counselor Management', settings: 'Settings',
+        demorequests: 'Demo Requests',
       };
       document.getElementById('pageTitle').textContent = titles[name] || name;
 
@@ -7752,6 +8130,7 @@
       if (name === 'campaigns') loadCampaigns();
       if (name === 'prep365') loadPrep365Checkins();
       if (name === 'counselors') loadCounselors();
+      if (name === 'demorequests') loadDemoRequests(1);
       if (name === 'settings') {
         showSettingsPanel('profile');
         if (window._currentUser?.role === 'admin') loadBrandingInSettings();
@@ -8414,8 +8793,19 @@
       window.open(_prep365SheetUrl, '_blank');
     }
 
-    function downloadPrep365Excel() {
-      window.location.href = '/api/prep365/call-log?format=csv';
+    // The call log is private, so download through an authenticated fetch.
+    async function downloadPrep365Excel() {
+      try {
+        const res = await fetch('/api/prep365/call-log?format=csv');
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+        downloadBlob(await res.blob(), 'prep365_call_log.csv');
+      } catch (e) { toast('❌ Could not download call log: ' + e.message, 'error'); }
+    }
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     function openPrep365Drawer(studentId) {
@@ -12009,6 +12399,8 @@
     }
 
     // ─── Helpers ────────────────────────────────────────
+    // Safe JS string argument inside an HTML attribute: JSON-quoted, then HTML-escaped.
+    function jsArg(s) { return esc(JSON.stringify(String(s ?? ''))); }
     function esc(s) { return (s || '').toString().replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
     function catEmoji(c) { return { hot: '🔥', warm: '⚡', cold: '❄️' }[c] || ''; }
     function sentEmoji(s) { return { positive: '😊', neutral: '😐', negative: '😞' }[s] || ''; }

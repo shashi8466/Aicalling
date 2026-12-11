@@ -28,7 +28,8 @@ jobs:
 
       - name: Trigger Candidate Sync
         env:
-          PREP365_KEY: ${{ secrets.PREP365_API_KEY || '8ad4cbca7f4777009dff700a7fe2879a9a4b9f3257eecf0c047259c690ba09a3' }}
+          # Set this in GitHub → Settings → Secrets and variables → Actions.
+          PREP365_KEY: ${{ secrets.PREP365_API_KEY }}
           DRY_RUN_INPUT: ${{ github.event.inputs.dry_run || 'true' }}
         run: |
           echo "Triggering POST /api/prep365/sync (dryRun=$DRY_RUN_INPUT)..."

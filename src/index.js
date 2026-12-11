@@ -74,6 +74,10 @@ app.use('/webhook/livekit', livekitWebhookRouter);
 // Public auth bootstrap (returns Supabase URL + anon key)
 app.use('/auth', authRouter);
 
+// Public "Book a Demo" submissions (no login; validated + rate-limited)
+const demoRequests = require('./routes/demoRequests');
+app.use('/public/demo-requests', demoRequests.publicRouter);
+
 // Public API endpoint for meeting tokens (no JWT required)
 app.post('/api/meeting/token', async (req, res) => {
   try {
@@ -95,37 +99,9 @@ app.post('/api/meeting/token', async (req, res) => {
 app.get('/api/crm/updates/stream', requireAuthQuery, crmRouter.streamHandler);
 
 // ── Prep365 Manual Sync Endpoint ─────────────────────────────────────────────
-// Can be triggered by:
-// 1) Bearer <PREP365_API_KEY>
-// 2) Header x-api-key: <PREP365_API_KEY> or x-prep365-secret: <PREP365_API_KEY>
-// 3) Supabase user / admin JWT
-app.post(['/api/prep365/sync', '/prep365/sync'], async (req, res) => {
-  const authHeader = req.headers['authorization'] || '';
-  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-  const apiKeyHeader = (req.headers['x-api-key'] || req.headers['x-prep365-secret'] || '').toString().trim();
-  const configuredKey = (cfg.prep365?.apiKey || process.env.PREP365_API_KEY || '8ad4cbca7f4777009dff700a7fe2879a9a4b9f3257eecf0c047259c690ba09a3').toString().trim();
-
-  let authorized = false;
-  if (token === configuredKey || apiKeyHeader === configuredKey || token === '8ad4cbca7f4777009dff700a7fe2879a9a4b9f3257eecf0c047259c690ba09a3') {
-    authorized = true;
-  }
-
-  // Also check if valid dashboard JWT
-  if (!authorized && token) {
-    try {
-      const supabase = require('./db/supabase');
-      const { data, error } = await supabase.auth.getUser(token);
-      if (!error && data?.user) authorized = true;
-    } catch (_) {}
-  }
-
-  if (!authorized) {
-    return res.status(401).json({
-      ok: false,
-      error: 'Unauthorized: valid PREP365_API_KEY Bearer token or Admin JWT required.'
-    });
-  }
-
+// Read-only list refresh. Auth: Bearer <PREP365_API_KEY from env>, header
+// x-api-key / x-prep365-secret, or an approved user's session (requireAuth).
+app.post(['/api/prep365/sync', '/prep365/sync'], requireAuth, async (req, res) => {
   try {
     const prep365Svc = require('./services/prep365Service');
     const dryRunParam = req.body?.dryRun !== undefined ? req.body.dryRun : req.query?.dryRun;
@@ -138,8 +114,8 @@ app.post(['/api/prep365/sync', '/prep365/sync'], async (req, res) => {
 });
 
 // ── Call Log Download / Export Endpoint (CSV / JSON) ─────────────────────────
-// Accessible for browser Excel downloads & API queries
-app.get(['/call-log', '/api/prep365/call-log'], async (req, res) => {
+// Contains student names, phones and transcripts → signed-in users / service key only.
+app.get(['/call-log', '/api/prep365/call-log'], requireAuth, async (req, res) => {
   try {
     const prep365Svc = require('./services/prep365Service');
     const { format, from, to, studentId } = req.query;
@@ -171,6 +147,7 @@ app.use('/api/campaigns', campaignsRouter);
 app.use('/api/classes', classesRouter);
 app.use('/api/billing', billingRouter);
 app.use('/api/counselors', requireAdmin, counselorsRouter);
+app.use('/api/demo-requests', requireAdmin, demoRequests.adminRouter);
 
 app.get('/health', (_req, res) =>
   res.json({ status: 'ok', uptime: Math.round(process.uptime()), ts: new Date() })

@@ -829,6 +829,42 @@ footer{ border-top-color:rgba(70,90,190,.12); }
   .hero-stage{ height:346px; }
   .stage-inner{ transform:scale(.54); }
 }
+
+/* ============ BOOK A DEMO MODAL ============ */
+.demo-overlay{ position:fixed; inset:0; z-index:200; display:none; align-items:center; justify-content:center; padding:20px; background:rgba(11,20,66,.38); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+.demo-overlay.open{ display:flex; }
+.demo-modal{ position:relative; width:100%; max-width:480px; max-height:calc(100vh - 40px); overflow:auto; background:#fff; border:1px solid var(--border); border-radius:22px; padding:30px 28px 26px; box-shadow:0 40px 90px -30px rgba(11,20,66,.45); }
+.demo-modal h3{ font-size:24px; font-weight:800; margin-bottom:4px; }
+.demo-modal .demo-sub{ font-size:14.5px; color:var(--text-1); margin-bottom:20px; }
+.demo-close{ position:absolute; top:14px; right:14px; width:36px; height:36px; border-radius:10px; display:grid; place-items:center; color:var(--text-1); }
+.demo-close:hover{ background:#EEF2FF; color:var(--text-0); }
+.demo-close svg{ width:18px; height:18px; }
+.demo-field{ margin-bottom:14px; }
+.demo-field label{ display:block; font-size:13px; font-weight:700; color:var(--text-0); margin-bottom:6px; }
+.demo-field label i{ font-style:normal; color:#DC2626; margin-left:2px; }
+.demo-field input, .demo-field textarea{ width:100%; border:1px solid #CBD5E1; border-radius:11px; background:#fff; color:var(--text-0); font:inherit; font-size:15px; outline:none; transition:border-color .15s, box-shadow .15s; }
+.demo-field input{ height:46px; padding:0 14px; }
+.demo-field textarea{ min-height:110px; padding:12px 14px; resize:vertical; }
+.demo-field input:focus, .demo-field textarea:focus{ border-color:var(--blue); box-shadow:0 0 0 3px rgba(37,99,255,.15); }
+.demo-field .bad{ border-color:#DC2626; box-shadow:0 0 0 3px rgba(220,38,38,.1); }
+.demo-err{ display:none; margin-top:5px; font-size:12.5px; color:#DC2626; }
+.demo-err.show{ display:block; }
+.demo-hp{ position:absolute !important; left:-9999px !important; width:1px; height:1px; overflow:hidden; }
+.demo-submit{ width:100%; height:48px; border-radius:12px; background:var(--grad-btn); color:#fff; font-family:var(--font-display); font-weight:800; font-size:16px; display:inline-flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 14px 30px -14px rgba(37,99,255,.7); }
+.demo-submit:disabled{ opacity:.7; cursor:not-allowed; }
+.demo-spin{ width:16px; height:16px; border:2px solid rgba(255,255,255,.5); border-top-color:#fff; border-radius:50%; animation:demoSpin .7s linear infinite; display:none; }
+.demo-submit.loading .demo-spin{ display:inline-block; }
+@keyframes demoSpin{ to{ transform:rotate(360deg); } }
+.demo-alert{ display:none; margin-top:14px; padding:11px 13px; border-radius:11px; font-size:14px; line-height:1.45; }
+.demo-alert.show{ display:block; }
+.demo-alert.error{ background:#FEF2F2; border:1px solid #FECACA; color:#B91C1C; }
+.demo-done{ display:none; text-align:center; padding:12px 4px 4px; }
+.demo-done .tick{ width:58px; height:58px; margin:0 auto 14px; border-radius:50%; display:grid; place-items:center; background:#ECFDF3; color:#12B76A; }
+.demo-done .tick svg{ width:28px; height:28px; }
+.demo-done p{ color:var(--text-1); font-size:15px; margin:6px 0 20px; }
+.demo-modal.sent form{ display:none; }
+.demo-modal.sent .demo-done{ display:block; }
+@media (max-width:480px){ .demo-modal{ padding:26px 18px 20px; border-radius:18px; } .demo-modal h3{ font-size:21px; } }
 </style>
 <script src="/assets/branding.js"></script>
 </head>
@@ -848,7 +884,7 @@ footer{ border-top-color:rgba(70,90,190,.12); }
     </nav>
     <div class="nav-actions">
       <a href="/login" class="btn btn-ghost login">Login</a>
-      <a href="/login" class="btn btn-primary">Sign Up <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <a href="/login?mode=signup" class="btn btn-primary">Sign Up <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
       <div class="burger" role="button" aria-label="Menu"><span></span></div>
     </div>
   </div>
@@ -863,7 +899,7 @@ footer{ border-top-color:rgba(70,90,190,.12); }
       <p class="lede">AI Admissions Agent calls, qualifies, and books meetings with every prospective student automatically — so your counselors only spend time on people ready to enroll.</p>
       <div class="hero-ctas">
         <a href="/login" class="btn btn-primary btn-hero">Start Free <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-        <a href="/login" class="btn btn-ghost btn-hero"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18M8 15h.01M12 15h.01M16 15h.01"/></svg>Book Demo</a>
+        <a href="#book-demo" class="btn btn-ghost btn-hero" data-book-demo><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18M8 15h.01M12 15h.01M16 15h.01"/></svg>Book Demo</a>
       </div>
       <div class="live-strip" aria-hidden="true">
         <span class="ls-dot"></span>
@@ -1038,7 +1074,7 @@ footer{ border-top-color:rgba(70,90,190,.12); }
       <p>Let the agent make the first call today.</p>
       <div class="cta-actions">
         <a href="/login" class="btn btn-primary">Start Free</a>
-        <a href="/login" class="btn btn-ghost">Book Demo</a>
+        <a href="#book-demo" class="btn btn-ghost" data-book-demo>Book Demo</a>
       </div>
     </div>
   </div>
@@ -1477,6 +1513,134 @@ if (burger && navlinks) {
     };
   });
 }
+</script>
+
+<!-- ================= BOOK A DEMO ================= -->
+<div class="demo-overlay" id="demoOverlay" aria-hidden="true">
+  <div class="demo-modal" id="demoModal" role="dialog" aria-modal="true" aria-labelledby="demoTitle">
+    <button type="button" class="demo-close" id="demoClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <form id="demoForm" novalidate>
+      <h3 id="demoTitle">Book a Demo</h3>
+      <p class="demo-sub">Tell us a little about you and our team will reach out to schedule a walkthrough.</p>
+      <div class="demo-field">
+        <label for="demoName">Full Name<i>*</i></label>
+        <input id="demoName" name="fullName" type="text" autocomplete="name" maxlength="120" placeholder="John Smith">
+        <div class="demo-err" data-for="demoName"></div>
+      </div>
+      <div class="demo-field">
+        <label for="demoEmail">Email Address<i>*</i></label>
+        <input id="demoEmail" name="email" type="email" autocomplete="email" maxlength="254" placeholder="john@example.com">
+        <div class="demo-err" data-for="demoEmail"></div>
+      </div>
+      <div class="demo-field">
+        <label for="demoPhone">Phone Number<i>*</i></label>
+        <input id="demoPhone" name="phone" type="tel" autocomplete="tel" maxlength="32" placeholder="+1 555 000 0000">
+        <div class="demo-err" data-for="demoPhone"></div>
+      </div>
+      <div class="demo-field">
+        <label for="demoMessage">Message<i>*</i></label>
+        <textarea id="demoMessage" name="message" maxlength="2000" placeholder="I am interested in learning more about the AI Calling Application."></textarea>
+        <div class="demo-err" data-for="demoMessage"></div>
+      </div>
+      <div class="demo-hp" aria-hidden="true"><label for="demoWebsite">Website</label><input id="demoWebsite" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+      <button type="submit" class="demo-submit" id="demoSubmit"><span class="demo-spin"></span><span id="demoSubmitLabel">Submit Request</span></button>
+      <div class="demo-alert" id="demoAlert" role="alert"></div>
+    </form>
+    <div class="demo-done" id="demoDone" role="status">
+      <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+      <h3>Request received</h3>
+      <p id="demoDoneMsg">Thank you! Our team will contact you shortly.</p>
+      <button type="button" class="demo-submit" id="demoDoneBtn">Close</button>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const overlay = $('demoOverlay'), modal = $('demoModal'), form = $('demoForm');
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  let lastFocus = null, sending = false;
+
+  function open(e) {
+    if (e) e.preventDefault();
+    lastFocus = document.activeElement;
+    modal.classList.remove('sent');
+    overlay.classList.add('open');
+    overlay.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => $('demoName').focus(), 30);
+  }
+  function close() {
+    overlay.classList.remove('open');
+    overlay.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  document.querySelectorAll('[data-book-demo]').forEach(a => a.addEventListener('click', open));
+  if (location.hash === '#book-demo') open();
+  $('demoClose').addEventListener('click', close);
+  $('demoDoneBtn').addEventListener('click', close);
+  overlay.addEventListener('mousedown', e => { if (e.target === overlay) close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && overlay.classList.contains('open')) close(); });
+
+  function setErr(id, msg) {
+    $(id).classList.toggle('bad', Boolean(msg));
+    const el = document.querySelector(`.demo-err[data-for="${id}"]`);
+    el.textContent = msg || '';
+    el.classList.toggle('show', Boolean(msg));
+    return !msg;
+  }
+  ['demoName', 'demoEmail', 'demoPhone', 'demoMessage'].forEach(id => $(id).addEventListener('input', () => setErr(id, '')));
+  function alertMsg(msg) { const a = $('demoAlert'); a.textContent = msg || ''; a.className = 'demo-alert' + (msg ? ' show error' : ''); }
+
+  function validate(v) {
+    const digits = v.phone.replace(/\D/g, '');
+    let ok = true;
+    ok = setErr('demoName', v.fullName ? '' : 'Full name is required') && ok;
+    ok = setErr('demoEmail', !v.email ? 'Email address is required' : (EMAIL_RE.test(v.email) ? '' : 'Enter a valid email address')) && ok;
+    ok = setErr('demoPhone', !v.phone ? 'Phone number is required'
+      : (/^[+\d][\d\s().-]*$/.test(v.phone) && digits.length >= 7 && digits.length <= 15 ? '' : 'Enter a valid phone number (7–15 digits)')) && ok;
+    ok = setErr('demoMessage', v.message ? '' : 'Message is required') && ok;
+    return ok;
+  }
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (sending) return;                       // no duplicate submissions
+    alertMsg('');
+    const v = {
+      fullName: $('demoName').value.trim(),
+      email: $('demoEmail').value.trim(),
+      phone: $('demoPhone').value.trim(),
+      message: $('demoMessage').value.trim(),
+      website: $('demoWebsite').value,
+    };
+    if (!validate(v)) return;
+    sending = true;
+    const btn = $('demoSubmit');
+    btn.disabled = true; btn.classList.add('loading'); $('demoSubmitLabel').textContent = 'Submitting…';
+    try {
+      const res = await fetch('/public/demo-requests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (data.fields) {
+          const map = { fullName: 'demoName', email: 'demoEmail', phone: 'demoPhone', message: 'demoMessage' };
+          Object.entries(data.fields).forEach(([k, m]) => map[k] && setErr(map[k], m));
+        }
+        throw new Error(data.error || 'Could not submit your request. Please try again.');
+      }
+      $('demoDoneMsg').textContent = data.message || 'Thank you! Our team will contact you shortly.';
+      form.reset();
+      modal.classList.add('sent');
+      setTimeout(() => $('demoDoneBtn').focus(), 30);
+    } catch (err) {
+      alertMsg(err.message || 'Could not submit your request. Please check your connection and try again.');
+    } finally {
+      sending = false;
+      btn.disabled = false; btn.classList.remove('loading'); $('demoSubmitLabel').textContent = 'Submit Request';
+    }
+  });
+})();
 </script>
 </body>
 </html>

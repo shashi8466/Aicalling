@@ -7,6 +7,55 @@ const router   = express.Router();
 const supabase = require('../db/supabase');
 const logger   = require('../logger');
 const { invalidateAuthCache } = require('../middleware/auth');
+const { approvalSupported, statusOf, syncAuthClaims } = require('../services/accessService');
+
+const toDto = (p, leadsCount = 0) => ({
+  id:             p.id,
+  fullName:       p.full_name,
+  email:          p.email,
+  role:           p.role,
+  requestedRole:  p.requested_role || (statusOf(p) === 'pending' ? p.role : null),
+  phone:          p.phone,
+  isActive:       p.is_active,
+  approvalStatus: statusOf(p),
+  reviewedAt:     p.reviewed_at || null,
+  leadsCount,
+  createdAt:      p.created_at,
+});
+
+/** Persist a profile change, then refresh caches/claims so it applies on the next request. */
+async function saveProfile(id, update) {
+  const { data, error } = await supabase.from('profiles')
+    .update({ ...update, updated_at: new Date().toISOString() })
+    .eq('id', id).select().single();
+  if (error || !data) return null;
+  invalidateAuthCache(id);
+  await syncAuthClaims(id, data);
+  return data;
+}
+
+/**
+ * Approve: the role is assigned here, server-side, from the stored request
+ * (or the admin's explicit choice) — never from anything the applicant sent.
+ */
+async function approve(profile, reviewerId, roleOverride) {
+  const role = roleOverride || profile.requested_role || profile.role || 'counselor';
+  if (!['admin', 'counselor'].includes(role)) throw Object.assign(new Error('Invalid role'), { status: 400 });
+  const withApproval = await approvalSupported();
+  return saveProfile(profile.id, {
+    role,
+    is_active: true,
+    ...(withApproval ? { approval_status: 'approved', reviewed_by: reviewerUuid(reviewerId), reviewed_at: new Date().toISOString() } : {}),
+  });
+}
+
+/** reviewed_by is a profiles FK: only store real user ids (not the service key identity). */
+const reviewerUuid = id => (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || '') ? id : null);
+
+async function loadProfile(id) {
+  const { data } = await supabase.from('profiles').select('*').eq('id', id).maybeSingle();
+  return data || null;
+}
 
 // ── GET /api/counselors ── list all counselors (+ admin)
 router.get('/', async (req, res) => {
@@ -34,18 +83,7 @@ router.get('/', async (req, res) => {
       });
     }
 
-    const counselors = (data || []).map(p => ({
-      id:         p.id,
-      fullName:   p.full_name,
-      email:      p.email,
-      role:       p.role,
-      phone:      p.phone,
-      isActive:   p.is_active,
-      leadsCount: leadCounts[p.id] || 0,
-      createdAt:  p.created_at,
-    }));
-
-    res.json(counselors);
+    res.json((data || []).map(p => toDto(p, leadCounts[p.id] || 0)));
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
@@ -60,8 +98,7 @@ router.get('/:id', async (req, res) => {
       .eq('id', req.params.id)
       .single();
     if (error || !data) return res.status(404).json({ error: 'Counselor not found' });
-    res.json({ id: data.id, fullName: data.full_name, email: data.email,
-               role: data.role, phone: data.phone, isActive: data.is_active, createdAt: data.created_at });
+    res.json(toDto(data));
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
@@ -94,7 +131,9 @@ router.post('/', async (req, res) => {
       return res.status(500).json({ error: authErr.message });
     }
 
-    // Upsert profile (the trigger may have already created it)
+    // Created by an approved admin → approved and active immediately. (Explicit
+    // values: the auth trigger now creates every new profile as pending.)
+    const withApproval = await approvalSupported();
     const { data: profile, error: profErr } = await supabase
       .from('profiles')
       .upsert({
@@ -103,21 +142,56 @@ router.post('/', async (req, res) => {
         email:     email.trim().toLowerCase(),
         role,
         phone:     (phone || '').trim(),
+        is_active: true,
+        ...(withApproval ? { approval_status: 'approved', reviewed_by: reviewerUuid(req.user?.id), reviewed_at: new Date().toISOString() } : {}),
       }, { onConflict: 'id' })
       .select()
       .single();
 
-    if (profErr) return res.status(500).json({ error: profErr.message });
+    if (profErr) {
+      await supabase.auth.admin.deleteUser(authData.user.id).catch(() => {});
+      return res.status(500).json({ error: profErr.message });
+    }
+    await syncAuthClaims(profile.id, profile);
 
-    logger.info(`Counselor created: ${email} (${role})`);
-    res.status(201).json({
-      id:       profile.id,
-      fullName: profile.full_name,
-      email:    profile.email,
-      role:     profile.role,
-      phone:    profile.phone,
-      isActive: profile.is_active,
+    logger.info(`Account created by admin: ${profile.id} (${role})`);
+    res.status(201).json(toDto(profile));
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ── POST /api/counselors/:id/approve ── approve a pending (or rejected) request
+// Body (optional): { role: 'admin' | 'counselor' } — defaults to the requested role.
+router.post('/:id/approve', async (req, res) => {
+  try {
+    const profile = await loadProfile(req.params.id);
+    if (!profile) return res.status(404).json({ error: 'Account not found' });
+    const data = await approve(profile, req.user?.id, req.body?.role);
+    if (!data) return res.status(500).json({ error: 'Could not approve the account' });
+    logger.info(`Account approved: ${data.id} as ${data.role} by ${req.user?.id}`);
+    res.json(toDto(data));
+  } catch (e) {
+    res.status(e.status || 500).json({ error: e.message });
+  }
+});
+
+// ── POST /api/counselors/:id/reject ── reject a pending request (cannot sign in)
+router.post('/:id/reject', async (req, res) => {
+  try {
+    if (req.params.id === req.user?.id) return res.status(400).json({ error: 'You cannot reject your own account' });
+    const profile = await loadProfile(req.params.id);
+    if (!profile) return res.status(404).json({ error: 'Account not found' });
+    const withApproval = await approvalSupported();
+    const data = await saveProfile(profile.id, {
+      is_active: false,
+      // Never leave admin rights on a rejected account.
+      ...(profile.role === 'admin' && statusOf(profile) !== 'approved' ? { role: 'counselor' } : {}),
+      ...(withApproval ? { approval_status: 'rejected', reviewed_by: reviewerUuid(req.user?.id), reviewed_at: new Date().toISOString() } : {}),
     });
+    if (!data) return res.status(500).json({ error: 'Could not reject the request' });
+    logger.info(`Account request rejected: ${data.id} by ${req.user?.id}`);
+    res.json(toDto(data));
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
@@ -126,34 +200,40 @@ router.post('/', async (req, res) => {
 // ── PATCH /api/counselors/:id ── update name/phone/role/active
 router.patch('/:id', async (req, res) => {
   try {
-    const allowed = ['fullName','phone','role','isActive'];
-    const update  = {};
-    if (req.body.fullName  !== undefined) update.full_name  = req.body.fullName.trim();
-    if (req.body.phone     !== undefined) update.phone      = (req.body.phone || '').trim();
-    if (req.body.role      !== undefined) {
-      if (!['admin','counselor'].includes(req.body.role)) {
-        return res.status(400).json({ error: 'Invalid role' });
-      }
-      update.role = req.body.role;
+    const self = req.params.id === req.user?.id;
+    if (req.body.role !== undefined && !['admin','counselor'].includes(req.body.role)) {
+      return res.status(400).json({ error: 'Invalid role' });
     }
-    if (req.body.isActive  !== undefined) update.is_active  = Boolean(req.body.isActive);
-    update.updated_at = new Date().toISOString();
+    if (self && req.body.isActive === false) return res.status(400).json({ error: 'You cannot deactivate your own account' });
+    if (self && req.body.role === 'counselor') return res.status(400).json({ error: 'You cannot remove your own admin role' });
 
-    const { data, error } = await supabase
-      .from('profiles')
-      .update(update)
-      .eq('id', req.params.id)
-      .select()
-      .single();
+    const profile = await loadProfile(req.params.id);
+    if (!profile) return res.status(404).json({ error: 'Counselor not found' });
 
-    if (error || !data) return res.status(404).json({ error: 'Counselor not found' });
+    const update = {};
+    if (req.body.fullName !== undefined) update.full_name = String(req.body.fullName).trim();
+    if (req.body.phone    !== undefined) update.phone     = String(req.body.phone || '').trim();
+    if (req.body.role     !== undefined) update.role      = req.body.role;
 
-    invalidateAuthCache(data.id); // role / active changes apply immediately
-    logger.info(`Counselor updated: ${data.email}`);
-    res.json({ id: data.id, fullName: data.full_name, email: data.email,
-               role: data.role, phone: data.phone, isActive: data.is_active });
+    let data;
+    if (req.body.isActive === true && statusOf(profile) !== 'approved') {
+      // Activating a pending/rejected/deactivated account = approving it, with
+      // the requested role (this is what used to leave approved admins as counselors).
+      if (Object.keys(update).length) await saveProfile(profile.id, update);
+      data = await approve({ ...profile, ...update }, req.user?.id, req.body.role);
+    } else {
+      if (req.body.isActive === false) {
+        update.is_active = false;
+        if (await approvalSupported()) update.approval_status = 'deactivated';
+      }
+      data = Object.keys(update).length ? await saveProfile(profile.id, update) : profile;
+    }
+    if (!data) return res.status(500).json({ error: 'Could not update the account' });
+
+    logger.info(`Account updated: ${data.id} (role=${data.role}, status=${statusOf(data)})`);
+    res.json(toDto(data));
   } catch (e) {
-    res.status(500).json({ error: e.message });
+    res.status(e.status || 500).json({ error: e.message });
   }
 });
 

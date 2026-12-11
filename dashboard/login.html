@@ -14,242 +14,170 @@
 :root {
   --bg: #F8FAFC;
   --panel: #FFFFFF;
-  --border: #E5E7EB;
+  --border: #E2E8F0;
+  --border-strong: #CBD5E1;
   --text-heading: #0F172A;
-  --text-body: #4B5563;
+  --text-body: #334155;
   --text-muted: #64748B;
   --brand: #2563EB;
   --brand-hover: #1D4ED8;
-  --success: #10B981;
-  --danger: #EF4444;
+  --danger: #DC2626;
+  --field-h: 44px;
+  --radius: 10px;
 }
+html, body { min-height: 100%; }
 body {
   font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
   background: var(--bg);
   color: var(--text-body);
   min-height: 100vh;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 24px;
+  padding: 40px 16px;
 }
+@media (min-height: 760px) { body { align-items: center; } }
 
-.login-card {
-  position: relative;
-  z-index: 1;
+/* One card for every auth mode: same width, padding, radius and shadow. */
+.auth-card {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 36px 32px;
+  border-radius: 18px;
+  padding: 32px 32px 24px;
   width: 100%;
-  max-width: 420px;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.06), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+  max-width: 440px;
+  box-shadow: 0 12px 32px -12px rgba(15, 23, 42, .12), 0 4px 10px -6px rgba(15, 23, 42, .06);
 }
 
-.brand {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 24px;
+.back-home-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 13px; font-weight: 500; color: var(--text-muted);
+  text-decoration: none; margin-bottom: 18px;
 }
-/* Logo shown as-is (no coloured tile), sized to the logo's own shape */
-.brand-logo-wrap {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: none;
-}
-.brand img.app-logo-img {
-  display: block;
-  width: auto;
-  height: auto;
-  max-width: 280px;
-  max-height: 96px;
-  object-fit: contain;
-  border-radius: 10px;
-}
-.brand .app-brand-title {
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--text-heading);
-  letter-spacing: -0.01em;
-}
+.back-home-link:hover { color: var(--text-heading); }
 
-/* Tabs */
+.brand { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 22px; }
+.brand-logo-wrap { height: 88px; display: flex; align-items: center; justify-content: center; }
+/* Fixed box, natural aspect ratio — the logo never stretches. */
+.brand img.app-logo-img { display: block; width: auto; height: auto; max-width: 240px; max-height: 88px; object-fit: contain; }
+.brand .app-brand-title { font-size: 18px; font-weight: 800; color: var(--text-heading); letter-spacing: -.01em; }
+
 .auth-tabs {
-  display: flex;
-  background: #F1F5F9;
-  border-radius: 8px;
-  padding: 4px;
-  margin-bottom: 24px;
-  gap: 4px;
-  border: 1px solid #E2E8F0;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+  background: #F1F5F9; border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 4px; margin-bottom: 22px;
 }
 .auth-tab {
-  flex: 1;
-  padding: 8px 16px;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.15s ease;
+  height: 36px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--text-muted); font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  transition: background .15s, color .15s, box-shadow .15s;
 }
-.auth-tab.active {
-  background: #FFFFFF;
-  color: var(--brand);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-}
+.auth-tab.active { background: #fff; color: var(--brand); box-shadow: 0 1px 3px rgba(15, 23, 42, .1); }
+.auth-tab:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 
-h2 {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--text-heading);
-  margin-bottom: 4px;
-  text-align: center;
-}
-.subtitle {
-  font-size: 13px;
-  color: var(--text-muted);
-  margin-bottom: 24px;
-  text-align: center;
-}
+.auth-head { text-align: center; margin-bottom: 20px; }
+.auth-head h2 { font-size: 22px; font-weight: 700; color: var(--text-heading); letter-spacing: -.01em; }
+.auth-head p { margin-top: 4px; font-size: 14px; color: var(--text-muted); }
 
-.form-group {
-  margin-bottom: 16px;
+.form-group { margin-bottom: 14px; }
+.form-group label { display: block; font-size: 13px; font-weight: 600; color: var(--text-body); margin-bottom: 6px; }
+.req { color: var(--danger); margin-left: 2px; }
+.field {
+  width: 100%; height: var(--field-h); padding: 0 14px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  background: #fff; color: var(--text-heading);
+  font-family: inherit; font-size: 15px; outline: none;
+  transition: border-color .15s, box-shadow .15s;
 }
-label {
-  display: block;
-  font-size: 13px;
-  font-weight: 600;
-  color: #334155;
-  margin-bottom: 6px;
+.field::placeholder { color: #94A3B8; }
+.field:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(37, 99, 235, .15); }
+.field.invalid { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(220, 38, 38, .1); }
+/* Browser autofill keeps the same white field instead of the blue tint. */
+.field:-webkit-autofill, .field:-webkit-autofill:hover, .field:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text-heading);
+  box-shadow: 0 0 0 1000px #fff inset;
+  transition: background-color 9999s;
 }
-input, select {
-  width: 100%;
-  padding: 9px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: #FFFFFF;
-  color: var(--text-heading);
-  font-family: inherit;
-  font-size: 14px;
-  outline: none;
-  transition: all 0.15s ease;
-}
-input:focus, select:focus {
-  border-color: var(--brand);
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
-}
+.field-error { display: none; margin-top: 5px; font-size: 12px; color: var(--danger); }
+.field-error.show { display: block; }
 
-.pw-wrap {
-  position: relative;
-}
+.pw-wrap { position: relative; }
+.pw-wrap .field { padding-right: 46px; }
 .pw-toggle {
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  font-size: 14px;
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  width: 34px; height: 34px; display: grid; place-items: center;
+  border: 0; border-radius: 8px; background: transparent; color: var(--text-muted); cursor: pointer;
 }
+.pw-toggle:hover { color: var(--text-heading); background: #F1F5F9; }
+.pw-toggle svg { width: 18px; height: 18px; }
+.pw-toggle .eye-off { display: none; }
+.pw-toggle.on .eye { display: none; }
+.pw-toggle.on .eye-off { display: block; }
 
-.forgot-row {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 20px;
-}
-.link-btn {
-  font-size: 13px;
-  color: var(--brand);
-  text-decoration: none;
-  font-weight: 500;
-}
-.link-btn:hover {
-  text-decoration: underline;
-}
+.row-end { display: flex; justify-content: flex-end; margin: -2px 0 16px; min-height: 20px; }
+.link-btn { font-size: 13px; font-weight: 500; color: var(--brand); text-decoration: none; background: none; border: 0; cursor: pointer; font-family: inherit; }
+.link-btn:hover { text-decoration: underline; }
 
-.btn-login {
-  width: 100%;
-  padding: 10px 16px;
-  background: var(--brand);
-  color: #FFFFFF;
-  border: none;
-  border-radius: 8px;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  transition: background 0.15s ease;
+.info-note {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 10px 12px; margin: 2px 0 16px;
+  background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: var(--radius);
+  font-size: 13px; line-height: 1.45; color: #1E3A8A;
 }
-.btn-login:hover {
-  background: var(--brand-hover);
-}
-.btn-login:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
+.info-note svg { flex: 0 0 16px; width: 16px; height: 16px; margin-top: 1px; }
 
-.error-box, .success-box {
-  display: none;
-  padding: 10px 14px;
-  border-radius: 8px;
-  font-size: 13px;
-  margin-top: 16px;
-  align-items: center;
-  gap: 8px;
+.btn-primary {
+  width: 100%; height: var(--field-h); border: 0; border-radius: var(--radius);
+  background: var(--brand); color: #fff; font-family: inherit; font-size: 15px; font-weight: 600;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  transition: background .15s;
 }
-.error-box.show {
-  display: flex;
-  background: #FEF2F2;
-  border: 1px solid #FECACA;
-  color: #B91C1C;
-}
-.success-box.show {
-  display: flex;
-  background: #F0FDF4;
-  border: 1px solid #BBF7D0;
-  color: #15803D;
-}
+.btn-primary:hover { background: var(--brand-hover); }
+.btn-primary:disabled { opacity: .65; cursor: not-allowed; }
+.spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.45); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; display: none; }
+.btn-primary.loading .spinner { display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
-.footer-note {
-  font-size: 11px;
-  color: #94A3B8;
-  text-align: center;
-  margin-top: 24px;
-}
-.back-home-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-muted);
-  text-decoration: none;
-  margin-bottom: 16px;
-}
-.back-home-link:hover {
-  color: var(--text-heading);
-}
+.switch-line { text-align: center; margin-top: 16px; font-size: 13px; color: var(--text-muted); }
 
-.signup-only {
-  display: none;
+.alert { display: none; gap: 8px; align-items: flex-start; padding: 10px 12px; margin-top: 14px; border-radius: var(--radius); font-size: 13px; line-height: 1.45; }
+.alert.show { display: flex; }
+.alert.error   { background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C; }
+.alert.success { background: #F0FDF4; border: 1px solid #BBF7D0; color: #15803D; }
+.alert.warn    { background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; }
+
+.footer-note { font-size: 12px; color: #94A3B8; text-align: center; margin-top: 22px; }
+
+.signup-only, .forgot-only { display: none; }
+.mode-signup .info-note.signup-only[hidden] { display: none; }
+.info-note.counselor { background: #ECFDF5; border-color: #A7F3D0; color: #065F46; }
+select.field {
+  appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center;
+}
+select.field:invalid, select.field option[value=""] { color: #94A3B8; }
+select.field option { color: var(--text-heading); }
+.mode-signup .signup-only { display: block; }
+.mode-signup .signin-only { display: none; }
+.mode-forgot .forgot-only { display: block; }
+.mode-forgot .signin-only, .mode-forgot .signup-only, .mode-forgot .auth-tabs, .mode-forgot .auth-main { display: none; }
+.mode-signup .row-end { display: none; }
+
+@media (max-width: 480px) {
+  body { padding: 20px 12px; }
+  .auth-card { padding: 24px 18px 20px; border-radius: 16px; }
+  .brand-logo-wrap { height: 72px; }
+  .brand img.app-logo-img { max-height: 72px; max-width: 200px; }
+  .auth-head h2 { font-size: 20px; }
 }
 </style>
 </head>
 <body data-brand-dynamic-title="Sign In">
 
-<div class="login-card">
+<main class="auth-card" id="authCard">
   <a href="/" class="back-home-link">
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
     Back to Home
   </a>
 
@@ -260,333 +188,332 @@ input:focus, select:focus {
     <div class="app-brand-title">Prep365 AI Calling</div>
   </div>
 
-  <div class="auth-tabs">
-    <button type="button" class="auth-tab active" onclick="switchMode('signin')" id="tabSignin">Sign In</button>
-    <button type="button" class="auth-tab" onclick="switchMode('signup')" id="tabSignup">Sign Up</button>
+  <div class="auth-tabs" role="tablist">
+    <button type="button" class="auth-tab active" id="tabSignin" role="tab" aria-selected="true" onclick="setMode('signin')">Sign In</button>
+    <button type="button" class="auth-tab" id="tabSignup" role="tab" aria-selected="false" onclick="setMode('signup')">Sign Up</button>
   </div>
 
-  <h2>Welcome back</h2>
-  <p class="subtitle">Sign in to your dashboard</p>
+  <div class="auth-head">
+    <h2 id="authTitle">Welcome back</h2>
+    <p id="authSubtitle">Sign in to your dashboard</p>
+  </div>
 
-  <form id="loginForm" onsubmit="handleAuthSubmit(event)">
-    <div class="form-group signup-only" id="groupFullName">
-      <label>Full Name</label>
-      <input type="text" id="fullName" placeholder="John Doe">
+  <!-- Sign In + Sign Up share one form so fields line up identically -->
+  <form id="authForm" class="auth-main" novalidate>
+    <div class="form-group signup-only">
+      <label for="fullName">Full Name<span class="req">*</span></label>
+      <input class="field" type="text" id="fullName" placeholder="John Doe" autocomplete="name" maxlength="120">
+      <div class="field-error" data-for="fullName"></div>
     </div>
 
     <div class="form-group">
-      <label>Email address</label>
-      <input type="email" id="loginEmail" placeholder="you@example.com" autocomplete="email" required>
+      <label for="email">Email address<span class="req">*</span></label>
+      <input class="field" type="email" id="email" placeholder="you@example.com" autocomplete="email" maxlength="254">
+      <div class="field-error" data-for="email"></div>
     </div>
 
-    <div class="form-group signup-only" id="groupPhone">
-      <label>Phone Number</label>
-      <input type="tel" id="phone" placeholder="+1 (555) 000-0000">
+    <div class="form-group signup-only">
+      <label for="phone">Phone Number</label>
+      <input class="field" type="tel" id="phone" placeholder="+1 555 000 0000" autocomplete="tel" maxlength="32">
+      <div class="field-error" data-for="phone"></div>
     </div>
 
-    <div class="form-group signup-only" id="groupRole">
-      <label>User Role</label>
-      <select id="signupRole">
+    <div class="form-group signup-only">
+      <label for="accountType">Account Type<span class="req">*</span></label>
+      <select class="field" id="accountType" required>
+        <option value="" selected disabled>Select account type</option>
         <option value="admin">Admin</option>
-        <option value="counselor" selected>Admissions Counselor</option>
+        <option value="counselor">Counselor</option>
       </select>
+      <div class="field-error" data-for="accountType"></div>
     </div>
 
     <div class="form-group">
-      <label>Password</label>
+      <label for="password">Password<span class="req">*</span></label>
       <div class="pw-wrap">
-        <input type="password" id="loginPassword" placeholder="••••••••" autocomplete="current-password" required>
-        <button type="button" class="pw-toggle" onclick="togglePw()" id="pwToggleBtn" title="Show/hide password">👁</button>
+        <input class="field" type="password" id="password" placeholder="••••••••" autocomplete="current-password">
+        <button type="button" class="pw-toggle" data-target="password" aria-label="Show password"></button>
       </div>
+      <div class="field-error" data-for="password"></div>
     </div>
 
-    <div class="forgot-row signin-only-inline" id="forgotRow">
-      <a href="#" class="link-btn" id="forgotLink" onclick="showForgot(event)">Forgot password?</a>
+    <div class="form-group signup-only">
+      <label for="confirmPassword">Confirm Password<span class="req">*</span></label>
+      <div class="pw-wrap">
+        <input class="field" type="password" id="confirmPassword" placeholder="••••••••" autocomplete="new-password">
+        <button type="button" class="pw-toggle" data-target="confirmPassword" aria-label="Show password"></button>
+      </div>
+      <div class="field-error" data-for="confirmPassword"></div>
     </div>
 
-    <button type="submit" class="btn-login" id="loginBtn">Sign In</button>
+    <div class="info-note signup-only" id="signupNote" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      <span id="signupNoteText"></span>
+    </div>
+
+    <div class="row-end signin-only">
+      <button type="button" class="link-btn" onclick="setMode('forgot')">Forgot password?</button>
+    </div>
+
+    <button type="submit" class="btn-primary" id="submitBtn"><span class="spinner"></span><span id="submitLabel">Sign In</span></button>
   </form>
 
-  <!-- Forgot-password view (hidden by default) -->
-  <form id="forgotForm" onsubmit="submitForgot(event)" style="display:none;">
+  <!-- Forgot password -->
+  <form id="forgotForm" class="forgot-only" novalidate>
     <div class="form-group">
-      <label>Email address</label>
-      <input type="email" id="forgotEmail" placeholder="you@example.com" autocomplete="email" required>
+      <label for="forgotEmail">Email address<span class="req">*</span></label>
+      <input class="field" type="email" id="forgotEmail" placeholder="you@example.com" autocomplete="email">
+      <div class="field-error" data-for="forgotEmail"></div>
     </div>
-    <button type="submit" class="btn-login" id="forgotBtn">Send reset link</button>
-    <div class="forgot-row" style="justify-content:center; margin-top:16px;">
-      <a href="#" class="link-btn" onclick="hideForgot(event)">← Back to sign in</a>
-    </div>
+    <button type="submit" class="btn-primary" id="forgotBtn"><span class="spinner"></span><span>Send reset link</span></button>
+    <div class="switch-line"><button type="button" class="link-btn" onclick="setMode('signin')">← Back to sign in</button></div>
   </form>
 
-  <div class="error-box" id="errorBox">
-    <span>⚠️</span>
-    <span id="errorMsg">Invalid email or password.</span>
-  </div>
-
-  <div class="success-box" id="successBox">
-    <span>✅</span>
-    <span id="successMsg"></span>
-  </div>
+  <div class="alert" id="alertBox" role="alert"><span id="alertMsg"></span></div>
 
   <p class="footer-note">Prep365 AI Calling © 2026 · Role-based access</p>
-</div>
+</main>
 
 <script>
 let sbClient = null;
-let currentMode = 'signin';
+let mode = 'signin';
+const $ = id => document.getElementById(id);
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const EYE = '<svg class="eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>'
+          + '<svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 
-// Fetch Supabase config from backend, then init client
+document.querySelectorAll('.pw-toggle').forEach(btn => {
+  btn.innerHTML = EYE;
+  btn.addEventListener('click', () => {
+    const inp = $(btn.dataset.target);
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    btn.classList.toggle('on', show);
+    btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  });
+});
+
+const MODES = {
+  signin: { title: 'Welcome back',     sub: 'Sign in to your dashboard',                 btn: 'Sign In' },
+  signup: { title: 'Create account',   sub: 'Register as an Admin or a Counselor',       btn: 'Create Account' },
+  forgot: { title: 'Reset password',   sub: 'Enter your email and we will send a reset link', btn: '' },
+};
+
+function setMode(next) {
+  mode = next;
+  const card = $('authCard');
+  card.classList.toggle('mode-signup', next === 'signup');
+  card.classList.toggle('mode-forgot', next === 'forgot');
+  $('tabSignin').classList.toggle('active', next !== 'signup');
+  $('tabSignup').classList.toggle('active', next === 'signup');
+  $('tabSignin').setAttribute('aria-selected', String(next !== 'signup'));
+  $('tabSignup').setAttribute('aria-selected', String(next === 'signup'));
+  $('authTitle').textContent = MODES[next].title;
+  $('authSubtitle').textContent = MODES[next].sub;
+  if (MODES[next].btn) $('submitLabel').textContent = submitText();
+  $('password').autocomplete = next === 'signup' ? 'new-password' : 'current-password';
+  if (next === 'forgot' && $('email').value.trim()) $('forgotEmail').value = $('email').value.trim();
+  clearFieldErrors();
+  hideAlert();
+}
+
+// Account type drives the message and the button (updated on every change).
+const SIGNUP_TYPES = {
+  admin:     { note: 'This registration requires approval from an existing administrator. You can log in after your Admin account is approved.', btn: 'Submit Admin Request' },
+  counselor: { note: 'Create your Counselor account and start using the application immediately.', btn: 'Create Counselor Account' },
+};
+function submitText() {
+  if (mode !== 'signup') return MODES[mode].btn;
+  return (SIGNUP_TYPES[$('accountType').value] || MODES.signup).btn;
+}
+function updateSignupType() {
+  const t = SIGNUP_TYPES[$('accountType').value];
+  const note = $('signupNote');
+  note.hidden = !t;
+  note.classList.toggle('counselor', $('accountType').value === 'counselor');
+  $('signupNoteText').textContent = t ? t.note : '';
+  if (mode === 'signup') $('submitLabel').textContent = submitText();
+}
+$('accountType').addEventListener('change', () => { fieldError('accountType', ''); updateSignupType(); });
+
+function fieldError(id, msg) {
+  const el = document.querySelector(`.field-error[data-for="${id}"]`);
+  $(id).classList.toggle('invalid', Boolean(msg));
+  if (el) { el.textContent = msg || ''; el.classList.toggle('show', Boolean(msg)); }
+  return !msg;
+}
+function clearFieldErrors() {
+  document.querySelectorAll('.field-error').forEach(e => { e.textContent = ''; e.classList.remove('show'); });
+  document.querySelectorAll('.field.invalid').forEach(e => e.classList.remove('invalid'));
+}
+document.querySelectorAll('.field').forEach(f => f.addEventListener('input', () => fieldError(f.id, '')));
+
+function showAlert(msg, kind = 'error') {
+  $('alertMsg').textContent = msg;
+  $('alertBox').className = 'alert show ' + kind;
+}
+function hideAlert() { $('alertBox').className = 'alert'; }
+function setLoading(btn, on, label) {
+  btn.disabled = on;
+  btn.classList.toggle('loading', on);
+  if (label !== undefined) btn.querySelector('span:last-child').textContent = label;
+}
+
+function validPhone(p) {
+  const d = p.replace(/\D/g, '');
+  return /^[+\d][\d\s().-]*$/.test(p) && d.length >= 7 && d.length <= 15;
+}
+
+function validate() {
+  clearFieldErrors();
+  const email = $('email').value.trim();
+  const pw = $('password').value;
+  let ok = true;
+  if (mode === 'signup') {
+    const name = $('fullName').value.trim();
+    const phone = $('phone').value.trim();
+    ok = fieldError('fullName', name ? '' : 'Full name is required') && ok;
+    ok = fieldError('email', !email ? 'Email address is required' : (EMAIL_RE.test(email) ? '' : 'Enter a valid email address')) && ok;
+    ok = fieldError('phone', phone && !validPhone(phone) ? 'Enter a valid phone number (7–15 digits)' : '') && ok;
+    ok = fieldError('accountType', SIGNUP_TYPES[$('accountType').value] ? '' : 'Select Admin or Counselor') && ok;
+    ok = fieldError('password', pw.length >= 8 ? '' : 'Password must be at least 8 characters') && ok;
+    ok = fieldError('confirmPassword', $('confirmPassword').value === pw ? '' : 'Passwords do not match') && ok;
+  } else {
+    ok = fieldError('email', !email ? 'Email address is required' : (EMAIL_RE.test(email) ? '' : 'Enter a valid email address')) && ok;
+    ok = fieldError('password', pw ? '' : 'Password is required') && ok;
+  }
+  return ok;
+}
+
 async function initSupabase() {
   try {
     const cfg = await fetch('/auth/config').then(r => r.json());
-    if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) {
-      showError('Server configuration error. Please contact support.');
-      return false;
-    }
+    if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) { showAlert('Server configuration error. Please contact support.'); return false; }
     sbClient = supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
-      auth: {
-        storageKey:       'testpreppundits_auth',
-        autoRefreshToken: true,
-        persistSession:   true,
-      }
+      auth: { storageKey: 'testpreppundits_auth', autoRefreshToken: true, persistSession: true },
     });
     localStorage.setItem('sb_pub_config', JSON.stringify(cfg));
     return true;
   } catch (e) {
-    showError('Cannot connect to server. Please try again.');
+    showAlert('Cannot connect to server. Please try again.');
     return false;
   }
 }
 
-// Check if already logged in
+/** Ask the server whether this session may use the app (approval is checked server-side). */
+async function checkAccess(token) {
+  const res = await fetch('/auth/me', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
+  const body = await res.json().catch(() => ({}));
+  return { ok: res.ok, body };
+}
+
+// A saved session goes to the dashboard only if it is still approved;
+// otherwise it is cleared (prevents a login ↔ dashboard redirect loop).
 async function checkExistingSession() {
   if (!sbClient) return;
   const { data: { session } } = await sbClient.auth.getSession();
-  if (session) {
-    window.location.href = '/dashboard';
-  }
-}
-
-function switchMode(mode) {
-  currentMode = mode;
-  hideError();
-  hideSuccess();
-  exitForgotView();
-
-  const title = document.querySelector('h2');
-  const subtitle = document.querySelector('.subtitle');
-  const tabSignin = document.getElementById('tabSignin');
-  const tabSignup = document.getElementById('tabSignup');
-  const signupFields = document.querySelectorAll('.signup-only');
-  const submitBtn = document.getElementById('loginBtn');
-  const fullNameInput = document.getElementById('fullName');
-  const forgotRow = document.getElementById('forgotRow');
-
-  if (mode === 'signup') {
-    title.textContent = 'Create account';
-    subtitle.textContent = 'Register a new admin or counselor';
-    tabSignup.classList.add('active');
-    tabSignin.classList.remove('active');
-    signupFields.forEach(f => f.style.display = 'block');
-    fullNameInput.required = true;
-    submitBtn.textContent = 'Register & Sign In';
-    forgotRow.style.display = 'none';
-  } else {
-    title.textContent = 'Welcome back';
-    subtitle.textContent = 'Sign in to your dashboard';
-    tabSignin.classList.add('active');
-    tabSignup.classList.remove('active');
-    signupFields.forEach(f => f.style.display = 'none');
-    fullNameInput.required = false;
-    submitBtn.textContent = 'Sign In';
-    forgotRow.style.display = 'flex';
-  }
-}
-
-function showForgot(e) {
-  if (e) e.preventDefault();
-  hideError();
-  hideSuccess();
-  document.getElementById('loginForm').style.display = 'none';
-  document.querySelector('.auth-tabs').style.display = 'none';
-  document.getElementById('forgotForm').style.display = 'block';
-  document.querySelector('h2').textContent = 'Reset password';
-  document.querySelector('.subtitle').textContent = 'Enter your email and we will send a reset link';
-  const loginEmail = document.getElementById('loginEmail').value.trim();
-  if (loginEmail) document.getElementById('forgotEmail').value = loginEmail;
-}
-
-function exitForgotView() {
-  document.getElementById('forgotForm').style.display = 'none';
-  document.querySelector('.auth-tabs').style.display = 'flex';
-  document.getElementById('loginForm').style.display = 'block';
-}
-
-function hideForgot(e) {
-  if (e) e.preventDefault();
-  hideError();
-  hideSuccess();
-  exitForgotView();
-  switchMode('signin');
-}
-
-async function submitForgot(e) {
-  e.preventDefault();
-  hideError();
-  hideSuccess();
-  const email = document.getElementById('forgotEmail').value.trim();
-  const btn   = document.getElementById('forgotBtn');
-  if (!email) return showError('Email is required');
-
-  btn.disabled  = true;
-  btn.textContent = 'Sending…';
-
-  try {
-    const res  = await fetch('/auth/forgot-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Could not send reset email.');
-
-    showSuccess(data.message || 'If an account exists for that email, a password reset link has been sent.');
-    btn.disabled  = false;
-    btn.textContent = 'Send reset link';
-  } catch (err) {
-    showError(err.message || 'Unexpected error. Please try again.');
-    btn.disabled  = false;
-    btn.textContent = 'Send reset link';
-  }
-}
-
-async function handleAuthSubmit(e) {
-  e.preventDefault();
-  if (currentMode === 'signup') {
-    await handleSignup();
-  } else {
-    await handleLogin();
-  }
-}
-
-async function handleSignup() {
-  const fullName = document.getElementById('fullName').value.trim();
-  const email    = document.getElementById('loginEmail').value.trim();
-  const password = document.getElementById('loginPassword').value;
-  const phone    = document.getElementById('phone').value.trim();
-  const role     = document.getElementById('signupRole').value;
-  const btn      = document.getElementById('loginBtn');
-
-  if (!fullName) return showError('Full name is required');
-  if (password.length < 8) return showError('Password must be at least 8 characters');
-
-  btn.disabled  = true;
-  btn.textContent = 'Creating account…';
-
-  try {
-    const signupRes = await fetch('/auth/signup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fullName, email, password, phone, role })
-    });
-
-    const signupData = await signupRes.json();
-    if (!signupRes.ok) {
-      throw new Error(signupData.error || 'Registration failed');
-    }
-
-    const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
-    if (error) {
-      showError(friendlyError(error.message));
-      btn.disabled  = false;
-      btn.textContent = 'Register & Sign In';
-      return;
-    }
-
-    const meRes = await fetch('/auth/me', {
-      headers: { 'Authorization': 'Bearer ' + data.session.access_token }
-    });
-    if (!meRes.ok) {
-      const errData = await meRes.json();
-      showError(errData.error || 'Account validation failed.');
-      await sbClient.auth.signOut();
-      btn.disabled  = false;
-      btn.textContent = 'Register & Sign In';
-      return;
-    }
-
-    window.location.href = '/dashboard';
-  } catch (err) {
-    showError(err.message || 'Unexpected error. Please try again.');
-    btn.disabled  = false;
-    btn.textContent = 'Register & Sign In';
-  }
+  if (!session) return;
+  const { ok, body } = await checkAccess(session.access_token).catch(() => ({ ok: false, body: {} }));
+  if (ok) { window.location.href = '/dashboard'; return; }
+  await sbClient.auth.signOut().catch(() => {});
+  if (body.approvalStatus) showAlert(body.error, body.approvalStatus === 'pending' ? 'warn' : 'error');
 }
 
 async function handleLogin() {
-  const email    = document.getElementById('loginEmail').value.trim();
-  const password = document.getElementById('loginPassword').value;
-  const btn      = document.getElementById('loginBtn');
-
-  btn.disabled  = true;
-  btn.textContent = 'Signing in…';
-
+  const btn = $('submitBtn');
+  setLoading(btn, true, 'Signing in…');
   try {
-    const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
-    if (error) {
-      showError(friendlyError(error.message));
-      btn.disabled  = false;
-      btn.textContent = 'Sign In';
+    const { data, error } = await sbClient.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+    if (error) { showAlert(friendlyError(error.message)); setLoading(btn, false, submitText()); return; }
+    const { ok, body } = await checkAccess(data.session.access_token);
+    if (!ok) {
+      await sbClient.auth.signOut().catch(() => {});
+      showAlert(body.error || 'Account validation failed.', body.approvalStatus === 'pending' ? 'warn' : 'error');
+      setLoading(btn, false, submitText());
       return;
     }
-
-    const meRes = await fetch('/auth/me', {
-      headers: { 'Authorization': 'Bearer ' + data.session.access_token }
-    });
-    if (!meRes.ok) {
-      const errData = await meRes.json();
-      showError(errData.error || 'Account validation failed.');
-      await sbClient.auth.signOut();
-      btn.disabled  = false;
-      btn.textContent = 'Sign In';
-      return;
-    }
-
-    window.location.href = '/dashboard';
+    window.location.href = '/dashboard';   // keep the button busy while navigating
+    return;
   } catch (err) {
-    showError(err.message || 'Unexpected error. Please try again.');
-    btn.disabled  = false;
-    btn.textContent = 'Sign In';
+    showAlert(err.message || 'Unexpected error. Please try again.');
+  }
+  setLoading(btn, false, submitText());
+}
+
+async function handleSignup() {
+  const btn = $('submitBtn');
+  const accountType = $('accountType').value;
+  setLoading(btn, true, accountType === 'counselor' ? 'Creating account…' : 'Submitting…');
+  try {
+    const email = $('email').value.trim();
+    const password = $('password').value;
+    const res = await fetch('/auth/signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName: $('fullName').value.trim(),
+        email,
+        phone: $('phone').value.trim(),
+        accountType,
+        password,
+        confirmPassword: $('confirmPassword').value,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { showAlert(data.error || 'Registration failed. Please try again.'); setLoading(btn, false, submitText()); return; }
+
+    if (data.accountType === 'counselor') {
+      // Active immediately → sign in with the same credentials and open the dashboard
+      // (which shows the Counselor portal; role comes from the server).
+      const { data: auth, error } = await sbClient.auth.signInWithPassword({ email, password });
+      if (error) throw new Error('Account created, but automatic sign-in failed: ' + friendlyError(error.message) + ' Please sign in.');
+      const { ok, body } = await checkAccess(auth.session.access_token);
+      if (!ok) { await sbClient.auth.signOut().catch(() => {}); throw new Error(body.error || 'Account created, but sign-in failed. Please sign in.'); }
+      window.location.href = '/dashboard';
+      return;
+    }
+
+    // Admin request: cannot be used until an existing admin approves it.
+    ['fullName', 'phone', 'password', 'confirmPassword'].forEach(id => { $(id).value = ''; });
+    $('accountType').value = '';
+    updateSignupType();
+    setMode('signin');
+    $('email').value = email;
+    showAlert(data.message || 'Your Admin registration has been submitted. You will be able to log in once an existing administrator approves your request.', 'success');
+    setLoading(btn, false, submitText());
+  } catch (err) {
+    showAlert(err.message || 'Unexpected error. Please try again.');
+    setLoading(btn, false, submitText());
   }
 }
 
-function togglePw() {
-  const inp = document.getElementById('loginPassword');
-  const btn = document.getElementById('pwToggleBtn');
-  if (inp.type === 'password') {
-    inp.type    = 'text';
-    btn.textContent = '🙈';
-  } else {
-    inp.type    = 'password';
-    btn.textContent = '👁';
-  }
-}
+$('authForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  hideAlert();
+  if (!validate()) return;
+  if (!sbClient && !(await initSupabase())) return;
+  if (mode === 'signup') await handleSignup(); else await handleLogin();
+});
 
-function showError(msg) {
-  document.getElementById('errorMsg').textContent = msg;
-  document.getElementById('errorBox').classList.add('show');
-}
-function hideError() {
-  document.getElementById('errorBox').classList.remove('show');
-}
-function showSuccess(msg) {
-  document.getElementById('successMsg').textContent = msg;
-  document.getElementById('successBox').classList.add('show');
-}
-function hideSuccess() {
-  document.getElementById('successBox').classList.remove('show');
-}
+$('forgotForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  hideAlert();
+  const email = $('forgotEmail').value.trim();
+  if (!fieldError('forgotEmail', !email ? 'Email address is required' : (EMAIL_RE.test(email) ? '' : 'Enter a valid email address'))) return;
+  const btn = $('forgotBtn');
+  setLoading(btn, true, 'Sending…');
+  try {
+    const res = await fetch('/auth/forgot-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not send reset email.');
+    showAlert(data.message || 'If an account exists for that email, a password reset link has been sent.', 'success');
+  } catch (err) {
+    showAlert(err.message || 'Unexpected error. Please try again.');
+  } finally {
+    setLoading(btn, false, 'Send reset link');
+  }
+});
+
 function friendlyError(msg) {
   if (!msg) return 'Sign in failed. Please try again.';
   if (msg.includes('Invalid login credentials')) return 'Incorrect email or password.';
@@ -596,18 +523,15 @@ function friendlyError(msg) {
   return msg;
 }
 
-function checkResetFlag() {
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('reset') === 'success') {
-    showSuccess('Your password has been reset. Please sign in with your new password.');
-    window.history.replaceState({}, document.title, '/login');
-  }
-}
-
 (async () => {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('mode') === 'signup') setMode('signup');
   const ok = await initSupabase();
   if (ok) await checkExistingSession();
-  checkResetFlag();
+  if (params.get('reset') === 'success') {
+    showAlert('Your password has been reset. Please sign in with your new password.', 'success');
+    window.history.replaceState({}, document.title, '/login');
+  }
 })();
 </script>
 </body>
