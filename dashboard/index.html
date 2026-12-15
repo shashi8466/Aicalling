@@ -3354,6 +3354,21 @@
     .bl-card .bl-card-label { font-size:11px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; }
     .bl-card .bl-card-val { font-size:22px; font-weight:800; margin-top:6px; color:var(--text, #f1f5f9); }
     .bl-card .bl-card-sub { font-size:11px; color:var(--muted); margin-top:2px; }
+    .tf-sub { font-size:12px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; margin:4px 0 8px; }
+    .tf-alert { margin:12px 16px 0; padding:10px 14px; border-radius:10px; font-size:13px; line-height:1.5; }
+    .tf-alert.blocked { background:rgba(239,68,68,.12); border:1px solid rgba(239,68,68,.4); color:#dc2626; }
+    .tf-alert.low { background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.4); color:#b45309; }
+    .tf-grid { display:grid; grid-template-columns:minmax(0,2fr) minmax(260px,1fr); gap:20px; padding:0 16px 16px; }
+    @media (max-width:1000px) { .tf-grid { grid-template-columns:1fr; } }
+    .tf-grid td:first-child, .tf-grid th { white-space:nowrap; }
+    .tf-alert.info { background:var(--panel2); border:1px solid var(--border); color:var(--muted); }
+    .bl-card.tf-main .bl-card-val { font-size:28px; }
+    .tf-neg { color:#ef4444 !important; } .tf-pos { color:#10b981 !important; }
+    .tf-flow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:13px; padding:10px 14px; border-radius:10px; background:var(--panel2); border:1px solid var(--border); }
+    .tf-flow b { font-size:15px; }
+    .tf-bar { height:8px; border-radius:6px; background:rgba(148,163,184,.15); overflow:hidden; margin-top:4px; }
+    .tf-bar > span { display:block; height:100%; background:#3b82f6; border-radius:6px; }
+    .tf-where-row { padding:8px 0; border-bottom:1px solid var(--border); font-size:13px; }
     .bl-badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:11px; font-weight:600; }
     .bl-badge.answered { background:rgba(16,185,129,.15); color:#10b981; }
     .bl-badge.failed { background:rgba(239,68,68,.15); color:#ef4444; }
@@ -4318,6 +4333,51 @@
     .se-ph button:hover { border-color: #93C5FD; background: #EFF6FF; }
 
     /* Reason filter buttons */
+    /* ─── Prep365 automation panel ─── */
+    .p365-auto { background: #FFFFFF; border: 1px solid #DDD6FE; border-left: 4px solid #7C3AED; border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+    .p365-auto.prod { border-color: #A7F3D0; border-left-color: #059669; }
+    .p365-auto-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+    .p365-auto-title { font-size: 16px; font-weight: 700; color: #0F172A; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .p365-auto-desc { font-size: 13px; color: #475569; margin-top: 4px; max-width: 900px; line-height: 1.5; }
+    .p365-mode-pill { font-size: 11px; font-weight: 800; letter-spacing: .06em; padding: 3px 10px; border-radius: 999px; background: #F1F5F9; color: #475569; }
+    .p365-mode-pill.test { background: #F5F3FF; color: #6D28D9; border: 1px solid #DDD6FE; }
+    .p365-mode-pill.prod { background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; }
+    .p365-mode-pill.off { background: #F1F5F9; color: #475569; border: 1px solid #E2E8F0; }
+    .p365-mode-pill.dry { background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; }
+    .p365-auto-ctrl { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    /* Students / Parents audience buttons */
+    .p365-aud { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 14px; }
+    .p365-aud-btn { appearance: none; border: 1.5px solid #CBD5E1; background: #FFFFFF; color: #0F172A; font-weight: 700; font-size: 14px; padding: 9px 22px; border-radius: 999px; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+    .p365-aud-btn:hover { border-color: #6366F1; color: #4338CA; }
+    .p365-aud-btn[aria-pressed="true"] { background: #4F46E5 !important; border-color: #4F46E5 !important; color: #FFFFFF !important; box-shadow: 0 2px 8px rgba(79,70,229,.3); }
+    .p365-aud-btn:focus-visible { outline: 3px solid #A5B4FC; outline-offset: 2px; }
+    .p365-aud-note { font-size: 13px; color: #64748B; }
+    .p365-aud-sel { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #475569; }
+    .p365-aud-sel select { height: 32px; padding: 2px 8px; border-radius: 6px; border: 1px solid #CBD5E1; font-size: 13px; font-weight: 600; }
+    .p365-aud-table td { vertical-align: top; font-size: 12.5px; }
+    .p365-aud-table th { white-space: nowrap; }
+    .p365-kid { padding: 6px 0; border-bottom: 1px dashed #E2E8F0; }
+    .p365-kid:last-child { border-bottom: 0; }
+    .p365-kid-name { font-weight: 700; color: #0F172A; }
+    .p365-kid-facts { color: #475569; font-size: 12px; margin-top: 2px; }
+    .p365-num { font-weight: 700; text-align: center; }
+    .p365-hist-filters { display: flex; gap: 8px; flex-wrap: wrap; }
+    .p365-hist-filters select, .p365-hist-filters input { height: 34px; padding: 2px 8px; border-radius: 6px; border: 1px solid #CBD5E1; font-size: 13px; }
+    .p365-hist-filters input[type="text"] { min-width: 200px; flex: 1; }
+    .p365-hist-table td { font-size: 12.5px; vertical-align: top; }
+    .p365-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; font-size: 13px; font-weight: 700; color: #0F172A; }
+    .p365-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .p365-switch-track { width: 42px; height: 24px; border-radius: 999px; background: #CBD5E1; position: relative; transition: background .15s; }
+    .p365-switch-knob { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .15s; }
+    .p365-switch input:checked + .p365-switch-track { background: #7C3AED; }
+    .p365-switch input:checked + .p365-switch-track .p365-switch-knob { transform: translateX(18px); }
+    .p365-switch input:focus-visible + .p365-switch-track { outline: 2px solid #2563EB; outline-offset: 2px; }
+    .p365-auto-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .p365-auto-stat { display: flex; flex-direction: column; min-width: 96px; padding: 8px 12px; border: 1px solid #E2E8F0; border-radius: 10px; background: #F8FAFC; }
+    .p365-auto-stat b { font-size: 18px; line-height: 1.2; }
+    .p365-auto-stat span { font-size: 11.5px; color: #64748B; }
+    .p365-auto-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .p365-auto-meta { font-size: 12px; color: #64748B; margin-top: 12px; line-height: 1.6; }
     .p365-chips { display: flex; flex-wrap: wrap; gap: 8px; }
     .p365-chip {
       display: inline-flex; align-items: center; gap: 8px;
@@ -4342,6 +4402,21 @@
     .c-btn-approve { background: #059669 !important; color: #FFFFFF !important; border-color: #059669 !important; }
     .c-btn-reject  { background: #FFFFFF !important; color: #B91C1C !important; border-color: #FECACA !important; }
     .c-btn:hover  { filter: brightness(0.96); }
+    .counselor-table select.role-select { width: auto !important; min-width: 124px !important; height: 32px !important; padding: 0 28px 0 10px !important; border-radius: 8px !important; border: 1px solid #CBD5E1; font-family: inherit !important; font-size: 12.5px !important; font-weight: 700 !important; cursor: pointer; background-color: #fff; }
+    .counselor-table select.role-select.role-admin { color: #6D28D9 !important; border-color: #DDD6FE !important; background-color: #F5F3FF !important; }
+    .counselor-table select.role-select.role-counselor { color: #1D4ED8 !important; border-color: #BFDBFE !important; background-color: #EFF6FF !important; }
+    /* Users table: actions wrap inside the cell so Delete is never pushed off-screen. */
+    .counselor-table .c-actions { flex-wrap: wrap !important; gap: 6px !important; max-width: 330px; }
+    .counselor-table td:last-child { white-space: normal !important; min-width: 250px; }
+    .counselor-table td:first-child { white-space: nowrap !important; min-width: 240px; max-width: 270px; }
+    .counselor-table td:first-child > div { white-space: normal; overflow-wrap: anywhere; width: calc(100% - 46px); max-width: 210px; }
+    .counselor-table th, .counselor-table td { padding-left: 12px !important; padding-right: 12px !important; }
+    .counselors-page .ov-card-body { overflow-x: auto; }
+    .counselor-table select.role-select:disabled { opacity: .6; cursor: wait; }
+    .you-tag { margin-left: 6px; font-size: 11px; font-weight: 600; color: #64748B; background: #F1F5F9; padding: 2px 7px; border-radius: 999px; }
+    .role-requested { font-size: 12px; font-weight: 600; color: #B45309; }
+    .cstat-click { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+    .cstat-click:hover { border-color: #93C5FD !important; box-shadow: 0 4px 14px -6px rgba(37, 99, 235, .25); }
     .approval-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 
     /* ─── Pending access requests (Counselors page) ─── */
@@ -4529,7 +4604,7 @@
             <svg class="fi" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:12px;flex-shrink:0"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg><span class="nav-label">Billing</span>
           </a>
           <a data-view="counselors" onclick="showView('counselors')">
-            <svg class="fi" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:12px;flex-shrink:0"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg><span class="nav-label">Counselors</span><span class="nav-badge" id="navPendingAccessCount" style="display:none">0</span>
+            <svg class="fi" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:12px;flex-shrink:0"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg><span class="nav-label">Users</span><span class="nav-badge" id="navPendingAccessCount" style="display:none">0</span>
           </a>
           <a data-view="demorequests" onclick="showView('demorequests')">
             <svg class="fi" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:12px;flex-shrink:0"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="m9 16 2 2 4-4"></path></svg><span class="nav-label">Demo Requests</span><span class="nav-badge" id="navDemoNewCount" style="display:none">0</span>
@@ -4988,6 +5063,42 @@
             <!-- Historical import status (admin) -->
             <div id="blReconcileBar" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:10px;background:var(--panel2);border:1px solid var(--border);font-size:13px;color:var(--muted)"></div>
             <div id="blBackfillBar" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:10px;background:var(--panel2);border:1px solid var(--border);font-size:13px;color:var(--muted)"></div>
+
+            <!-- Telnyx account funds (admin) -->
+            <div class="ov-card tf-card" id="tfCard" style="display:none;margin-bottom:16px">
+              <div class="ov-card-hdr">
+                <h4>🏦 Telnyx Account Funds</h4>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                  <span id="tfUpdated" style="font-size:12px;color:var(--muted)"></span>
+                  <select id="tfDays" class="bl-input" style="padding:4px 8px" onchange="loadTelnyxFunds()">
+                    <option value="7">Last 7 days</option><option value="14" selected>Last 14 days</option><option value="30">Last 30 days</option>
+                  </select>
+                  <button class="bl-pill-btn" onclick="loadTelnyxFunds()">↻ Refresh</button>
+                  <a class="bl-pill-btn" href="https://portal.telnyx.com/#/app/billing" target="_blank" rel="noopener" style="text-decoration:none">＋ Add funds in Telnyx ↗</a>
+                </div>
+              </div>
+              <div id="tfAlert"></div>
+              <div id="tfCards" class="bl-cards" style="padding:14px 16px 4px"></div>
+              <div id="tfToday" style="padding:4px 16px 12px"></div>
+              <div class="tf-grid">
+                <div>
+                  <div class="tf-sub">📅 Day by day — where the money went</div>
+                  <div style="overflow-x:auto"><table class="data-table" style="width:100%"><thead><tr>
+                    <th>Day</th><th>Start balance</th><th>Added</th><th>Spent</th><th>Calls cost</th><th>Other Telnyx charges</th><th>End balance</th><th>Calls</th>
+                  </tr></thead><tbody id="tfDaysBody"></tbody></table></div>
+                </div>
+                <div>
+                  <div class="tf-sub" style="display:flex;justify-content:space-between;align-items:center">
+                    <span>📣 Spending by campaign</span>
+                    <select id="tfWhereRange" class="bl-input" style="padding:3px 8px" onchange="renderTelnyxWhere()">
+                      <option value="today">Today</option><option value="week" selected>Last 7 days</option><option value="period">Selected period</option>
+                    </select>
+                  </div>
+                  <div id="tfWhere"></div>
+                </div>
+              </div>
+              <div id="tfFoot" style="padding:0 16px 14px;font-size:12px;color:var(--muted)"></div>
+            </div>
 
             <!-- Filter bar -->
             <div class="ov-card" style="margin-bottom:16px">
@@ -5483,6 +5594,46 @@
               </div>
             </div>
 
+            <!-- Audience: two buttons. None active = the original combined student + parent view. -->
+            <div class="p365-aud" role="group" aria-label="Show recipients">
+              <button type="button" class="p365-aud-btn" id="p365AudStudents" aria-pressed="false" onclick="setPrep365Audience('students')">🎓 Students</button>
+              <button type="button" class="p365-aud-btn" id="p365AudParents" aria-pressed="false" onclick="setPrep365Audience('parents')">👪 Parents</button>
+              <span class="p365-aud-note" id="p365AudNote">Showing the combined student &amp; parent view. Click <b>Students</b> or <b>Parents</b> to see and call only that group.</span>
+            </div>
+
+            <!-- Automated AI calls: Test Mode (selected students) / Production (all eligible) -->
+            <div class="p365-auto" id="p365AutoPanel">
+              <div class="p365-auto-head">
+                <div>
+                  <div class="p365-auto-title">Automated AI calls <span id="p365AutoModePill" class="p365-mode-pill">Loading…</span> <span id="p365AutoDryPill" class="p365-mode-pill dry" style="display:none">DRY RUN</span></div>
+                  <div class="p365-auto-desc" id="p365AutoDesc"></div>
+                </div>
+                <div class="p365-auto-ctrl admin-only-auto">
+                  <label class="p365-switch" title="Test Mode: only students on the Test list are called automatically">
+                    <input type="checkbox" id="p365TestModeToggle" onchange="setPrep365TestMode(this.checked)">
+                    <span class="p365-switch-track"><span class="p365-switch-knob"></span></span>
+                    <span class="p365-switch-label">Test Mode</span>
+                  </label>
+                  <label class="p365-aud-sel" title="Who Production Mode calls automatically">Production calls
+                    <select id="p365AudienceSel" onchange="setPrep365AutoAudience(this.value)">
+                      <option value="students">Students only</option>
+                      <option value="parents">Parents only</option>
+                      <option value="both">Students and parents</option>
+                    </select>
+                  </label>
+                  <button type="button" class="btn btn-secondary btn-sm" id="p365AutoRunBtn" onclick="runPrep365AutomationNow()">▶ Run check now</button>
+                </div>
+              </div>
+              <div class="p365-auto-stats" id="p365AutoStats"></div>
+              <div class="p365-auto-actions admin-only-auto" id="p365AutoActions">
+                <button type="button" class="btn btn-primary btn-sm" id="p365AddTestBtn" onclick="addCheckedToPrep365TestList()">＋ Add checked to Test list (0)</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="p365RemoveTestBtn" onclick="removeCheckedFromPrep365TestList()">− Remove checked from Test list</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="showPrep365TestListOnly()">Show Test list</button>
+                <button type="button" class="btn btn-secondary btn-sm" style="color:#B91C1C" onclick="clearPrep365TestList()">Clear Test list</button>
+              </div>
+              <div class="p365-auto-meta" id="p365AutoMeta"></div>
+            </div>
+
             <!-- Stat Cards: Row 1 Primary KPIs (Clickable) -->
             <div class="prep365-kpi-grid" style="margin-bottom:12px">
               <div class="prep365-kpi-card" onclick="setPrep365Filter('all')" style="cursor:pointer" title="Filter: All students needing attention">
@@ -5604,11 +5755,22 @@
                     <option value="called">Called</option>
                     <option value="not_called">Not Called</option>
                     <option value="callable">Callable Only</option>
+                    <option value="test_selected">On Test Mode list</option>
+                    <option value="auto_due">Automation: due / queued</option>
+                    <option value="auto_waiting">Automation: waiting (SMS window)</option>
+                    <option value="auto_resolved">Caught up after reminder</option>
                   </select>
                 </div>
               </div>
 
-              <div style="overflow-x:auto">
+              <!-- Students / Parents view (one recipient per row) -->
+              <div id="p365AudTableWrap" style="overflow-x:auto;display:none">
+                <table class="p365-aud-table">
+                  <thead id="p365AudThead"></thead>
+                  <tbody id="p365AudTbody"></tbody>
+                </table>
+              </div>
+              <div style="overflow-x:auto" id="p365CombinedTableWrap">
                 <table>
                   <thead>
                     <tr>
@@ -5623,11 +5785,13 @@
                       <th>Student Phone</th>
                       <th>Parent Contact</th>
                       <th>Last Call</th>
+                      <th>Test Mode</th>
+                      <th>Automation</th>
                       <th>Action</th>
                     </tr>
                   </thead>
                   <tbody id="prep365CheckinsTableBody">
-                    <tr><td colspan="10" style="text-align:center;color:var(--muted);padding:32px">Loading Prep365 students…</td></tr>
+                    <tr><td colspan="12" style="text-align:center;color:var(--muted);padding:32px">Loading Prep365 students…</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -5641,6 +5805,28 @@
                   <button type="button" class="btn btn-secondary btn-sm" id="p365PrevPage" onclick="changePrep365Page(-1)">‹ Previous</button>
                   <button type="button" class="btn btn-secondary btn-sm" id="p365NextPage" onclick="changePrep365Page(1)">Next ›</button>
                 </div>
+              </div>
+            </div>
+
+            <!-- Automated call history (Test + Production) -->
+            <div class="card" style="padding:0;overflow:hidden;margin-top:16px" id="p365HistCard">
+              <div style="padding:14px 16px;border-bottom:1px solid #E5E7EB">
+                <div style="font-weight:700;color:#0F172A;margin-bottom:10px">Automated call history <span style="font-weight:400;color:#64748B;font-size:12px">(last 30 days · Telnyx status is the source of truth)</span></div>
+                <div class="p365-hist-filters">
+                  <select id="p365HMode" onchange="renderPrep365History()"><option value="">Test &amp; Production</option><option value="test">Test Mode</option><option value="production">Production</option></select>
+                  <select id="p365HType" onchange="renderPrep365History()"><option value="">Students &amp; Parents</option><option value="student">Students</option><option value="parent">Parents</option></select>
+                  <select id="p365HReason" onchange="renderPrep365History()"><option value="">All reasons</option><option value="MISSED_ASSIGNED_TOPICS">Missed topics</option><option value="NO_RECENT_TESTS">No recent tests</option><option value="CUSTOM_PREP_BEHIND">Custom Prep behind</option><option value="INACTIVE">Inactive</option><option value="DECLINING_PERFORMANCE">Declining scores</option></select>
+                  <select id="p365HCampaign" onchange="renderPrep365History()"><option value="">All campaigns</option></select>
+                  <select id="p365HStatus" onchange="renderPrep365History()"><option value="">All statuses</option><option value="queued">Queued</option><option value="calling">Calling</option><option value="completed">Answered</option><option value="no_answer">No answer</option><option value="failed">Failed</option><option value="cancelled">Canceled</option></select>
+                  <input type="date" id="p365HDate" onchange="renderPrep365History()" title="Day">
+                  <input type="text" id="p365HSearch" placeholder="Recipient name or phone…" oninput="renderPrep365History()">
+                </div>
+              </div>
+              <div style="overflow-x:auto">
+                <table class="p365-hist-table">
+                  <thead><tr><th>Queued</th><th>Mode</th><th>Recipient</th><th>About</th><th>Reasons</th><th>Status</th><th>Duration</th><th>Cost</th><th>Recording</th><th>Telnyx / event</th><th>Notes</th></tr></thead>
+                  <tbody id="p365HistBody"><tr><td colspan="11" style="text-align:center;color:var(--muted);padding:24px">No automated calls yet.</td></tr></tbody>
+                </table>
               </div>
             </div>
           </div>
@@ -5735,39 +5921,39 @@
           <div class="an-page counselors-page">
             <div class="an-header">
               <div>
-                <h2 class="an-title">Counselor Management</h2>
-                <p class="an-sub">Manage admissions counselors and view performance</p>
+                <h2 class="an-title">User Management</h2>
+                <p class="an-sub">All admins and counselors — change roles, approve requests, deactivate or delete users</p>
               </div>
             </div>
 
             <!-- Stats strip -->
             <div class="counselor-stats-strip" id="counselorStatsStrip">
-              <div class="cstat">
+              <div class="cstat cstat-click" onclick="filterUsersBy('', '')" title="Show all users">
                 <div class="cstat-icon">👥</div>
                 <div>
                   <div class="cstat-val" id="cst_total">—</div>
-                  <div class="cstat-lbl">Total Counselors</div>
+                  <div class="cstat-lbl">Total Users</div>
                 </div>
               </div>
-              <div class="cstat">
-                <div class="cstat-icon">✅</div>
+              <div class="cstat cstat-click" onclick="filterUsersBy('admin', '')" title="Show admins">
+                <div class="cstat-icon">🛡️</div>
                 <div>
-                  <div class="cstat-val" id="cst_active">—</div>
-                  <div class="cstat-lbl">Active</div>
+                  <div class="cstat-val" id="cst_admins">—</div>
+                  <div class="cstat-lbl">Admins</div>
                 </div>
               </div>
-              <div class="cstat">
-                <div class="cstat-icon">📋</div>
+              <div class="cstat cstat-click" onclick="filterUsersBy('counselor', '')" title="Show counselors">
+                <div class="cstat-icon">🎧</div>
                 <div>
-                  <div class="cstat-val" id="cst_leads">—</div>
-                  <div class="cstat-lbl">Total Leads Assigned</div>
+                  <div class="cstat-val" id="cst_counselors">—</div>
+                  <div class="cstat-lbl">Counselors</div>
                 </div>
               </div>
-              <div class="cstat">
-                <div class="cstat-icon">🎓</div>
+              <div class="cstat cstat-click" onclick="filterUsersBy('', 'pending')" title="Show pending requests">
+                <div class="cstat-icon">⏳</div>
                 <div>
-                  <div class="cstat-val" id="cst_enrolled">—</div>
-                  <div class="cstat-lbl">Enrolled (this month)</div>
+                  <div class="cstat-val" id="cst_pending">—</div>
+                  <div class="cstat-lbl">Pending Approval</div>
                 </div>
               </div>
             </div>
@@ -5785,7 +5971,7 @@
 
             <!-- Toolbar -->
             <div class="counselor-toolbar">
-              <input type="text" id="counselorSearch" placeholder="🔍 Search counselors…" oninput="filterCounselors()">
+              <input type="text" id="counselorSearch" placeholder="🔍 Search name or email…" oninput="filterCounselors()">
               <select id="counselorFilter" onchange="filterCounselors()">
                 <option value="">All Status</option>
                 <option value="active">Active Only</option>
@@ -5798,7 +5984,7 @@
                 <option value="admin">Admin</option>
                 <option value="counselor">Counselor</option>
               </select>
-              <button class="btn btn-primary btn-sm" onclick="openCounselorForm()">+ Add Counselor</button>
+              <button class="btn btn-primary btn-sm" onclick="openCounselorForm()">+ Add User</button>
             </div>
 
             <!-- Table -->
@@ -5807,7 +5993,7 @@
                 <table class="counselor-table" id="counselorTable">
                   <thead>
                     <tr>
-                      <th>Counselor</th>
+                      <th>User</th>
                       <th>Role</th>
                       <th>Phone</th>
                       <th>Leads</th>
@@ -6392,8 +6578,8 @@
     <div class="modal" style="max-width:560px">
       <div class="modal-header">
         <div>
-          <h2 id="counselorFormTitle">➕ Add Counselor</h2>
-          <div class="sub">Create a new counselor account</div>
+          <h2 id="counselorFormTitle">➕ Add User</h2>
+          <div class="sub">Create an admin or counselor account (active immediately)</div>
         </div>
         <button class="modal-close" onclick="closeCounselorForm()">✕</button>
       </div>
@@ -7634,29 +7820,65 @@
     }
     setInterval(refreshAdminBadges, 60 * 1000);
 
+    // Counts: Admins / Counselors are approved accounts with that role
+    // (pending requests are counted separately, they have no role yet).
     function renderCounselorStats(list) {
-      const total = list.length;
-      const active = list.filter(c => approvalOf(c) === 'approved').length;
-      const leads = list.reduce((s, c) => s + (c.leadsCount || 0), 0);
-      document.getElementById('cst_total').textContent = total;
-      document.getElementById('cst_active').textContent = active;
-      document.getElementById('cst_leads').textContent = leads;
-      // enrolled this month (not tracked per-counselor yet, show dashes)
-      document.getElementById('cst_enrolled').textContent = '—';
+      const pending = list.filter(c => approvalOf(c) === 'pending').length;
+      const settled = list.filter(c => approvalOf(c) !== 'pending');
+      document.getElementById('cst_total').textContent = list.length;
+      document.getElementById('cst_admins').textContent = settled.filter(c => c.role === 'admin').length;
+      document.getElementById('cst_counselors').textContent = settled.filter(c => c.role === 'counselor').length;
+      document.getElementById('cst_pending').textContent = pending;
+    }
+
+    function filterUsersBy(role, status) {
+      document.getElementById('counselorRoleFilter').value = role;
+      document.getElementById('counselorFilter').value = status;
+      filterCounselors();
+    }
+
+    async function changeUserRole(id, sel) {
+      const c = _allCounselors.find(x => x.id === id);
+      const next = sel.value;
+      if (!c || next === c.role) return;
+      const lbl = next === 'admin' ? 'Admin' : 'Counselor';
+      const msg = next === 'admin'
+        ? `Make ${c.fullName || c.email} an Admin?\n\nThey will get full access: settings, billing, integrations and user management.`
+        : `Change ${c.fullName || c.email} to Counselor?\n\nThey will lose all admin access and only see their own leads and calls.`;
+      if (!confirm(msg)) { sel.value = c.role; return; }
+      sel.disabled = true;
+      try {
+        await fetchJson(`/api/counselors/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: next }) });
+        toast(`✅ ${c.fullName || c.email} is now ${lbl}. The change applies immediately.`, 'success');
+        loadCounselors();
+      } catch (e) {
+        sel.value = c.role;
+        sel.disabled = false;
+        toast('❌ ' + e.message, 'error');
+      }
     }
 
     function renderCounselorTable(list) {
       const tbody = document.getElementById('counselorTableBody');
       if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:32px">No counselors found</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:32px">No users found</td></tr>';
         return;
       }
       tbody.innerHTML = list.map(c => {
         const initials = (c.fullName || c.email).split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
-        const roleLbl = c.role === 'admin' ? '<span class="user-role-badge admin">Admin</span>' : '<span class="user-role-badge counselor">Counselor</span>';
         const status = approvalOf(c);
         const statusLbl = approvalBadge(c);
         const isSelf = c.id === window._currentUser?.id;
+        const badge = r => r === 'admin' ? '<span class="user-role-badge admin">Admin</span>' : '<span class="user-role-badge counselor">Counselor</span>';
+        // Role dropdown for everyone except yourself and pending requests (those use Approve).
+        const roleLbl = isSelf
+          ? `${badge(c.role)} <span class="you-tag">you</span>`
+          : status === 'pending'
+            ? `<span class="role-requested">Requested ${c.requestedRole === 'admin' ? 'Admin' : 'Counselor'}</span>`
+            : `<select class="role-select role-${c.role}" title="Change role" aria-label="Change role" onchange="changeUserRole('${c.id}', this)">
+                 <option value="admin" ${c.role === 'admin' ? 'selected' : ''}>Admin</option>
+                 <option value="counselor" ${c.role === 'counselor' ? 'selected' : ''}>Counselor</option>
+               </select>`;
         const toggleBtn = status === 'pending'
           ? `<button class="c-btn c-btn-approve" onclick="approveAccount('${c.id}','${c.requestedRole || c.role}')">✓ Approve</button>
              <button class="c-btn c-btn-reject" onclick="rejectAccount('${c.id}')">✕ Reject</button>`
@@ -7669,10 +7891,10 @@
       <td>${statusLbl}</td>
       <td><div class="c-actions">
         <button class="c-btn c-btn-edit"   onclick="openCounselorForm('${c.id}')">✏️ Edit</button>
-        <button class="c-btn c-btn-stats"  onclick="viewCounselorStats('${c.id}',${jsArg(c.fullName)},${jsArg(c.email)})">📊 Stats</button>
-        <button class="c-btn c-btn-assign" onclick="openAssignLeads('${c.id}',${jsArg(c.fullName)})">📋 Assign</button>
+        ${status === 'pending' ? '' : `<button class="c-btn c-btn-stats"  onclick="viewCounselorStats('${c.id}',${jsArg(c.fullName)},${jsArg(c.email)})">📊 Stats</button>
+        <button class="c-btn c-btn-assign" onclick="openAssignLeads('${c.id}',${jsArg(c.fullName)})">📋 Assign</button>`}
         ${toggleBtn}
-        ${isSelf ? '' : `<button class="c-btn c-btn-del" onclick="deleteCounselor('${c.id}',${jsArg(c.fullName)})">🗑️</button>`}
+        ${isSelf ? '' : `<button class="c-btn c-btn-del" title="Delete user permanently" onclick="deleteCounselor('${c.id}',${jsArg(c.fullName || c.email)})">🗑️ Delete</button>`}
       </div></td>
     </tr>`;
       }).join('');
@@ -7713,14 +7935,14 @@
           document.getElementById('cf_role').value = c.role || 'counselor';
           document.getElementById('cf_email').disabled = true;
         }
-        document.getElementById('counselorFormTitle').textContent = '✏️ Edit Counselor';
+        document.getElementById('counselorFormTitle').textContent = '✏️ Edit User';
         document.getElementById('cf_passwordRow').style.display = 'none';
         document.getElementById('counselorFormSaveBtn').textContent = '💾 Save Changes';
       } else {
-        document.getElementById('counselorFormTitle').textContent = '➕ Add Counselor';
+        document.getElementById('counselorFormTitle').textContent = '➕ Add User';
         document.getElementById('cf_passwordRow').style.display = '';
         document.getElementById('cf_email').disabled = false;
-        document.getElementById('counselorFormSaveBtn').textContent = '💾 Create Counselor';
+        document.getElementById('counselorFormSaveBtn').textContent = '💾 Create User';
       }
       modal.classList.add('active');
     }
@@ -7748,29 +7970,30 @@
             method: 'PATCH', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ fullName, phone, role }),
           });
-          toast('✅ Counselor updated', 'success');
+          toast('✅ User updated', 'success');
         } else {
-          if (!email) { toast('Email is required', 'error'); btn.disabled = false; btn.textContent = '💾 Create Counselor'; return; }
-          if (password.length < 8) { toast('Password min 8 chars', 'error'); btn.disabled = false; btn.textContent = '💾 Create Counselor'; return; }
+          if (!email) { toast('Email is required', 'error'); btn.disabled = false; btn.textContent = '💾 Create User'; return; }
+          if (password.length < 8) { toast('Password min 8 chars', 'error'); btn.disabled = false; btn.textContent = '💾 Create User'; return; }
           await fetchJson('/api/counselors', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ fullName, email, password, phone, role }),
           });
-          toast('✅ Counselor created', 'success');
+          toast('✅ User created', 'success');
         }
         closeCounselorForm();
         loadCounselors();
       } catch (e) {
         toast('❌ ' + e.message, 'error');
-        btn.disabled = false; btn.textContent = id ? '💾 Save Changes' : '💾 Create Counselor';
+        btn.disabled = false; btn.textContent = id ? '💾 Save Changes' : '💾 Create User';
       }
     }
 
     async function deleteCounselor(id, name) {
-      if (!confirm(`Delete counselor "${name}"? This cannot be undone.`)) return;
+      const c = _allCounselors.find(x => x.id === id);
+      if (!confirm(`Permanently delete ${name}${c?.email ? ' (' + c.email + ')' : ''}?\n\n• Their login is removed — they are signed out and can no longer sign in.\n• To use the app again they must register again.\n• Their leads and meetings are kept but become unassigned.\n\nThis cannot be undone.`)) return;
       try {
         await fetchJson(`/api/counselors/${id}`, { method: 'DELETE' });
-        toast(`✅ ${name} deleted`, 'success');
+        toast(`✅ ${name} deleted. They can no longer sign in.`, 'success');
         loadCounselors();
       } catch (e) { toast('❌ ' + e.message, 'error'); }
     }
@@ -8103,7 +8326,7 @@
         enrollments: 'Enrollments & Classes', campaigns: 'Campaign Management',
         prep365: 'Prep365 Student Check-ins',
         classes: 'Classes / Groups',
-        counselors: 'Counselor Management', settings: 'Settings',
+        counselors: 'User Management', settings: 'Settings',
         demorequests: 'Demo Requests',
       };
       document.getElementById('pageTitle').textContent = titles[name] || name;
@@ -8261,17 +8484,21 @@
 
     async function loadPrep365Checkins(fromPrep365 = false, quiet = false) {
       const tbody = document.getElementById('prep365CheckinsTableBody');
-      if (tbody && !quiet) tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:32px">${fromPrep365 ? 'Loading the latest list from Prep365… (this can take ~10s)' : 'Loading Prep365 students…'}</td></tr>`;
+      if (tbody && !quiet) tbody.innerHTML = `<tr><td colspan="12" style="text-align:center;color:var(--muted);padding:32px">${fromPrep365 ? 'Loading the latest list from Prep365… (this can take ~10s)' : 'Loading Prep365 students…'}</td></tr>`;
       try {
+        _p365AutoLoading = loadPrep365Automation();
         const res = await api('/prep365/checkins' + (fromPrep365 ? '?refresh=1' : ''));
+        await loadPrep365Recipients();   // after the check-ins call, so a fresh sync is included
         _prep365AllCheckins = res.students || res.checkins || [];
         if (res.sheetUrl) _prep365SheetUrl = res.sheetUrl;
 
         // Test Mode Banner
+        // Prep365's own test flag is not used: this app's Automation panel controls who is called.
         const testBanner = document.getElementById('prep365TestModeBanner');
-        if (testBanner) {
-          testBanner.style.display = res.testMode ? 'flex' : 'none';
-        }
+        if (testBanner) testBanner.style.setProperty('display', 'none', 'important');
+        await _p365AutoLoading;
+        renderPrep365Automation();          // recipient counts need the recipient list
+        renderPrep365History();
 
         // Mode badge
         // DRY RUN = our PREP365_DRY_RUN flag (phones never ring). Prep365's own
@@ -8340,13 +8567,364 @@
         updatePrep365BulkCallBtn();
 
         _p365Breakdown = res.breakdown || null;
-        renderPrep365Breakdown();
+        _p365CombinedStats = {
+          needsAttention: st.needsAttention !== undefined ? st.needsAttention : _prep365AllCheckins.length,
+          callable: st.callable !== undefined ? st.callable : res.callableCount,
+          calledToday: st.calledToday || 0, answered: st.answered || 0, noAnswer: st.noAnswer || 0, optedOut: st.optedOut || 0,
+        };
+        renderPrep365Counts();
         const keepPage = _p365KeepPage ? _p365Page : 1;
         filterPrep365Table(); // applies current filters and renders page 1
         if (keepPage > 1) { _p365Page = keepPage; renderPrep365Page(); }
       } catch (e) {
-        if (tbody) tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--danger);padding:32px">Error loading Prep365 students: ${esc(e.message)}</td></tr>`;
+        if (tbody) tbody.innerHTML = `<tr><td colspan="12" style="text-align:center;color:var(--danger);padding:32px">Error loading Prep365 students: ${esc(e.message)}</td></tr>`;
       }
+    }
+
+    // ═══════════ Prep365 AUTOMATION (Test Mode / Production) ═══════════
+    // The server decides everything (services/prep365Automation.js); this panel
+    // shows the state and lets admins change mode and the Test list.
+    let _p365Auto = null;
+    let _p365AutoLoading = null;
+    const P365_AUTO_LABELS = {
+      waiting:      ['Waiting', 'chip-amber'],
+      due:          ['Due', 'chip-blue'],
+      deferred:     ['Deferred', 'chip-amber'],
+      dial_failed:  ['Call not placed', 'chip-rose'],
+      queued:       ['Queued', 'chip-blue'],
+      called:       ['Called', 'chip-green'],
+      cooldown:     ['24h limit', 'chip-slate'],
+      blocked:      ['Not callable', 'chip-rose'],
+      not_selected: ['Not selected', 'chip-slate'],
+      resolved:     ['Caught up', 'chip-green'],
+      cancelled:    ['Cancelled', 'chip-slate'],
+    };
+    const P365_OUTCOME_LABELS = { queued: 'queued', completed: 'answered', no_answer: 'no answer', failed: 'failed', cancelled: 'cancelled' };
+
+    let _p365SaveSeq = 0;   // bumped on every save: a status response that started earlier must not undo it
+    async function loadPrep365Automation() {
+      const seq = _p365SaveSeq;
+      let next;
+      try { next = await api('/prep365/automation'); }
+      catch (e) { next = { error: e.message }; }
+      if (seq !== _p365SaveSeq && _p365Auto?.settings && next.settings) next.settings = _p365Auto.settings;
+      _p365Auto = next;
+      renderPrep365Automation();
+      renderPrep365History();
+    }
+
+    // ── Students / Parents audience ─────────────────────────────────────────
+    // 'combined' = the original table (one row per student, student + parent info).
+    // 'students' / 'parents' = one row per call recipient, built on the server.
+    let _p365Audience = 'combined';
+    let _p365Recipients = { students: [], parents: [], loading: true };
+    const _p365SelKeys = new Set();          // selected recipients in the Students / Parents view
+    async function loadPrep365Recipients() {
+      try {
+        const r = await api('/prep365/recipients');
+        for (const rec of [...(r.students || []), ...(r.parents || [])]) {
+          // Reasons of the recipient = reasons of the children it is about (for chips / filters).
+          const codes = [...new Set(rec.children.flatMap(c => c.reasons.map(x => x.code)))];
+          rec.reasons = codes.map(code => ({ code }));
+        }
+        _p365Recipients = r;
+      } catch (e) {
+        // One retry (e.g. the first request right after a server restart), then show the error.
+        await new Promise(res => setTimeout(res, 3000));
+        try { return await loadPrep365RecipientsOnce(); }
+        catch (e2) { _p365Recipients = { students: [], parents: [], error: e2.message }; }
+      }
+    }
+    async function loadPrep365RecipientsOnce() {
+      const r = await api('/prep365/recipients');
+      for (const rec of [...(r.students || []), ...(r.parents || [])]) {
+        rec.reasons = [...new Set(rec.children.flatMap(c => c.reasons.map(x => x.code)))].map(code => ({ code }));
+      }
+      _p365Recipients = r;
+    }
+    const p365SKey = s => 's:' + p365Id(s);
+    function setPrep365Audience(a) {
+      _p365Audience = _p365Audience === a ? 'combined' : a;     // clicking the active button returns to combined
+      _p365SelKeys.clear();
+      const isS = _p365Audience === 'students', isP = _p365Audience === 'parents';
+      document.getElementById('p365AudStudents').setAttribute('aria-pressed', String(isS));
+      document.getElementById('p365AudParents').setAttribute('aria-pressed', String(isP));
+      document.getElementById('p365AudNote').innerHTML = isS
+        ? 'Showing <b>students only</b> — calls go to the <b>student’s own phone</b>. Click Students again for the combined view.'
+        : isP ? 'Showing <b>parents only</b> — calls go to the <b>parent’s phone</b> about their linked child(ren). Click Parents again for the combined view.'
+        : 'Showing the combined student &amp; parent view. Click <b>Students</b> or <b>Parents</b> to see and call only that group.';
+      document.getElementById('p365AudTableWrap').style.display = _p365Audience === 'combined' ? 'none' : '';
+      document.getElementById('p365CombinedTableWrap').style.display = _p365Audience === 'combined' ? '' : 'none';
+      const search = document.getElementById('prep365SearchInput');
+      if (search) search.placeholder = isP ? 'Search parent or child by name, email or phone…' : 'Search student by name, email or phone…';
+      const calledSel = document.getElementById('prep365FilterCalled');
+      if (calledSel?.options[0]) calledSel.options[0].text = isP ? 'All Parents' : 'All Students';
+      updatePrep365BulkCallBtn();
+      updatePrep365TestButtons();
+      renderPrep365Counts();
+      filterPrep365Table();
+    }
+    const p365InAudienceView = () => _p365Audience !== 'combined';
+    function p365SelectedKeys() {
+      return p365InAudienceView() ? [..._p365SelKeys] : [..._prep365SelectedStudentIds].map(id => 's:' + id);
+    }
+
+    function p365AutoState(s) { return _p365Auto?.recipients?.[p365SKey(s)] || null; }
+    function p365OnTestList(s) { return Boolean(_p365Auto?.settings?.selectedRecipients?.includes(p365SKey(s))); }
+    function p365RecOnTestList(rec) { return Boolean(_p365Auto?.settings?.selectedRecipients?.includes(rec.key)); }
+    function p365AutoCell(s) { return p365AutoCellFor(p365AutoState(s)); }
+    function p365AutoCellFor(a) {
+      if (!a) return '<span style="color:#94A3B8">—</span>';
+      const [lbl, cls] = P365_AUTO_LABELS[a.status] || [a.status, 'chip-slate'];
+      const last = a.lastCall ? `<div style="font-size:11px;color:#64748B">Last auto call: ${P365_OUTCOME_LABELS[a.lastCall.outcome] || a.lastCall.outcome} · ${formatRelativeTime(a.lastCall.at)}</div>` : '';
+      return `<span class="badge ${cls}" title="${esc(a.detail || '')}">${lbl}</span><div style="font-size:11px;color:#64748B;max-width:220px">${esc(a.detail || '')}</div>${last}`;
+    }
+
+    function renderPrep365Automation() {
+      const a = _p365Auto;
+      const isAdmin = window._currentUser?.role === 'admin';
+      document.querySelectorAll('.admin-only-auto').forEach(el => el.style.setProperty('display', isAdmin && a && !a.error && !a.setupRequired ? '' : 'none', 'important'));
+      const pill = document.getElementById('p365AutoModePill');
+      const desc = document.getElementById('p365AutoDesc');
+      const stats = document.getElementById('p365AutoStats');
+      const meta = document.getElementById('p365AutoMeta');
+      const panel = document.getElementById('p365AutoPanel');
+      if (!pill) return;
+      if (!a || a.error || a.setupRequired) {
+        pill.className = 'p365-mode-pill off';
+        pill.textContent = 'OFF';
+        desc.textContent = a?.setupRequired ? 'Not set up yet: ' + a.message + ' No automated calls are made until then.' : ('Could not load automation status' + (a?.error ? ': ' + a.error : ''));
+        stats.innerHTML = ''; meta.innerHTML = '';
+        panel.classList.remove('prod');
+        return;
+      }
+      const st = a.settings;
+      const selKeys = st.selectedRecipients || [];
+      const selS = selKeys.filter(k => k.startsWith('s:')).length, selP = selKeys.filter(k => k.startsWith('p:')).length;
+      const sel = selKeys.length;
+      const enabled = st.enabledReasons;
+      const needs = rec => rec.children.some(c => !c.optedOut && c.reasons.some(r => enabled.includes(r.code)));
+      const recS = _p365Recipients.students || [], recP = _p365Recipients.parents || [];
+      const needS = recS.filter(needs), needP = recP.filter(needs);
+      const inScope = rec => st.testMode ? selKeys.includes(rec.key)
+        : (st.audience === 'both' || (st.audience === 'parents' ? rec.type === 'parent' : rec.type === 'student'));
+      const eligible = [...needS, ...needP].filter(r => r.callable && inScope(r)).length;
+      const audTxt = { students: 'students', parents: 'parents', both: 'students and parents' }[st.audience] || 'students';
+      document.getElementById('p365TestModeToggle').checked = st.testMode;
+      const audSel = document.getElementById('p365AudienceSel');
+      if (audSel) audSel.value = st.audience || 'students';
+      document.getElementById('p365AutoDryPill').style.display = a.dryRun ? '' : 'none';
+      panel.classList.toggle('prod', !st.testMode);
+      if (st.testMode) {
+        pill.className = 'p365-mode-pill test';
+        pill.textContent = 'TEST MODE';
+        desc.innerHTML = sel
+          ? `Only the <strong>${selS} student(s) and ${selP} parent(s) on the Test list</strong> can receive automated AI calls. Everyone else is excluded. <strong>Someone added to the Test list is checked within a minute and called right away</strong> about their pending work (no 2-hour wait). Test calls do not use the daily production allowance.`
+          : `<strong>The Test list is empty, so no automated calls will be made.</strong> Open <b>Students</b> or <b>Parents</b>, tick recipients and click “Add checked to Test list”.`;
+      } else {
+        pill.className = 'p365-mode-pill prod';
+        pill.textContent = 'PRODUCTION';
+        desc.innerHTML = `<strong>All ${audTxt} who need attention</strong> are called automatically, <strong>one after another</strong>, starting within about 2 minutes of switching Test Mode off — max <strong>${st.dailyLimit} calls per day</strong> (oldest waiting first; the rest carry over to the next day). New attention that appears later is rechecked after ${st.waitMinutes / 60} h (Prep365's SMS window) before calling.`;
+      }
+      desc.innerHTML += ` Max one call per 24 h per person and per phone number · 8 AM–11 PM local time · opt-outs and Do-Not-Contact always respected. Parents are called only about children Prep365 links to them.`;
+
+      const s = a.summary || {};
+      const secs = v => v === null || v === undefined ? '—' : (v >= 90 ? Math.round(v / 60) + ' min' : v + ' s');
+      // Until the student/parent list has loaded, show "…" rather than misleading zeros.
+      const listLoading = _p365Recipients.loading;
+      const chip = (n, label, color, title) => `<div class="p365-auto-stat" title="${esc(title || '')}"><b style="color:${color}">${listLoading && ['Synced students', 'Synced parents', 'Students need attention', 'Parents need attention', 'Eligible now'].includes(label) ? '…' : n}</b><span>${label}</span></div>`;
+      stats.innerHTML = (_p365Recipients.error ? `<div class="p365-auto-stat" style="border-color:#FECACA"><b style="color:#B91C1C">!</b><span>Student/parent list did not load: ${esc(_p365Recipients.error)} — click Refresh</span></div>` : '') + [
+        chip(recS.length || _prep365AllCheckins.length, 'Synced students', '#0F172A', 'All students synced from Prep365'),
+        chip(recP.length, 'Synced parents', '#0F172A', 'Parents linked to students in Prep365 (one per phone number)'),
+        chip(needS.length, 'Students need attention', '#B45309', 'Behind on at least one enabled category'),
+        chip(needP.length, 'Parents need attention', '#B45309', 'At least one linked child needs attention'),
+        chip(`${selS} / ${selP}`, 'Test list (students / parents)', '#6D28D9', 'Recipients selected for Test Mode'),
+        chip(eligible, 'Eligible now', '#4338CA', st.testMode ? 'On the Test list, callable and needing attention' : `Callable ${audTxt} needing attention`),
+        chip('—', 'SMS sent', '#94A3B8', 'SMS reminders are sent by Prep365 and are not reported to this app yet'),
+        chip(s.queued || 0, 'Queued', '#1D4ED8', 'Waiting in the call queue (last 30 days)'),
+        chip(s.activeCalls || 0, 'Calling now', '#1D4ED8', 'Active automated calls'),
+        chip(s.completed || 0, 'Answered', '#047857', 'Last 30 days'),
+        chip(s.no_answer || 0, 'No answer', '#B45309', 'Last 30 days (incl. busy / voicemail)'),
+        chip(s.failed || 0, 'Failed', '#B91C1C', 'Last 30 days'),
+        chip(s.cancelled || 0, 'Canceled', '#475569', 'Removed before dialing (mode change, caught up, outside hours…)'),
+        chip(s.deferred || 0, 'Deferred', '#B45309', 'Due, but outside 8 AM–11 PM local time — called at the next allowed time'),
+        chip(s.completedCalls || 0, 'Completed calls', '#0F172A', 'Calls with a final Telnyx status'),
+        chip(s.resolvedAfterReminder || 0, 'Caught up after reminder', '#047857', 'Completed their work before an AI call was needed'),
+        chip(`${a.usedToday || 0}/${st.dailyLimit}`, 'Production calls today', '#0F172A', 'US Eastern calendar day — Test Mode calls do not count'),
+        chip(secs(s.avgQueueWaitSec), 'Avg queue wait', '#0F172A', 'From queued to dialing'),
+        chip(secs(s.avgGapSec), 'Avg gap between calls', '#0F172A', 'From one call ending to the next starting'),
+        chip(s.cost ? '$' + Number(s.cost).toFixed(2) : '$0.00', 'Call cost', '#0F172A', 'Telnyx cost of automated calls (last 30 days, as billed so far)'),
+      ].join('');
+
+      const lr = a.lastRun;
+      const runTxt = lr ? (lr.ok
+        ? `Last check ${formatRelativeTime(lr.finishedAt)}: ${lr.called || 0} call(s) queued${lr.dryRun ? ' (dry run — none dialed)' : ''}, ${lr.counts?.waiting || 0} waiting, ${lr.counts?.carriedOver || 0} carried over.`
+        : `Last check ${formatRelativeTime(lr.finishedAt)} did not run: ${esc(lr.reason || '')}`) : 'Checks run every 2 minutes.';
+      const ch = (a.audit || [])[0];
+      const chTxt = ch ? ` · Last change: ${esc({ test_mode_on: 'Test Mode turned ON', test_mode_off: 'Test Mode turned OFF (production)', settings_updated: 'Test list / settings updated' }[ch.action] || ch.action)} by ${esc(ch.by || 'unknown')} ${formatRelativeTime(ch.at)}` : '';
+      meta.innerHTML = `${runTxt}${chTxt}<br><span style="color:#94A3B8">SMS reminders are sent by Prep365. Until Prep365 supports the Test list, SMS follows Prep365's own settings.</span>`;
+      updatePrep365TestButtons();
+    }
+
+    function updatePrep365TestButtons() {
+      const n = p365SelectedKeys().length;
+      const what = _p365Audience === 'parents' ? 'parents' : 'students';
+      const add = document.getElementById('p365AddTestBtn');
+      const rem = document.getElementById('p365RemoveTestBtn');
+      // Always clickable: with nothing ticked the click explains what to do instead of silently doing nothing.
+      if (add) { add.textContent = `＋ Add checked ${what} to Test list (${n})`; add.disabled = false; add.style.opacity = n ? '' : '.75'; }
+      if (rem) { rem.textContent = `− Remove checked ${what} from Test list (${n})`; rem.disabled = false; }
+    }
+    function p365NothingTicked() {
+      const what = _p365Audience === 'parents' ? 'parents' : 'students';
+      toast(`Tick the ${what} you want in the table below first (or use the “+ Test list” button on a row).`, 'warning');
+      document.getElementById('p365CombinedTableWrap')?.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    // One-click add/remove from a row in the Students / Parents view.
+    async function togglePrep365TestListKey(key) {
+      const cur = _p365Auto?.settings?.selectedRecipients || [];
+      const on = cur.includes(key);
+      await savePrep365Automation({ selectedRecipients: on ? cur.filter(k => k !== key) : [...cur, key] },
+        on ? 'Removed from the Test list' : 'Added to the Test list');
+    }
+    async function setPrep365AutoAudience(v) {
+      const st = _p365Auto?.settings;
+      if (!st || v === st.audience) return;
+      const label = { students: 'students only', parents: 'parents only', both: 'students and parents' }[v];
+      if (!st.testMode && !confirm(`Production calls will go to ${label.toUpperCase()}.\n\nQueued automated calls to anyone outside this group are cancelled before they dial (calls in progress are not cut off).`)) {
+        document.getElementById('p365AudienceSel').value = st.audience; return;
+      }
+      await savePrep365Automation({ audience: v }, `Production calls: ${label}`);
+    }
+
+    async function savePrep365Automation(patch, okMsg) {
+      try {
+        const r = await fetchJson('/api/prep365/automation', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
+        toast(okMsg, 'success');
+        // Show the saved settings right away; the full status (counts, history) refreshes after.
+        if (r?.settings && _p365Auto && !_p365Auto.error) {
+          _p365SaveSeq++;
+          _p365Auto.settings = r.settings;
+          renderPrep365Automation();
+          const keepPage = _p365Page;
+          filterPrep365Table();
+          if (keepPage > 1) { _p365Page = keepPage; renderPrep365Page(); }
+        }
+      } catch (e) { toast('❌ ' + e.message, 'error'); }
+      await loadPrep365Automation();
+      const keepPage = _p365Page;
+      filterPrep365Table();
+      if (keepPage > 1) { _p365Page = keepPage; renderPrep365Page(); }
+      // Test Mode: the server checks the Test list a few seconds after a change — show the result.
+      if (_p365Auto?.settings?.testMode && (patch.selectedRecipients || patch.testMode)) {
+        setTimeout(() => { _p365KeepPage = true; loadPrep365Checkins(false, true).finally(() => { _p365KeepPage = false; }); }, 12000);
+      }
+    }
+
+    async function setPrep365TestMode(on) {
+      const st = _p365Auto?.settings;
+      if (!st) return;
+      if (!on) {
+        const enabled = st.enabledReasons;
+        const pool = st.audience === 'both' ? [...(_p365Recipients.students || []), ...(_p365Recipients.parents || [])]
+          : (_p365Recipients[st.audience === 'parents' ? 'parents' : 'students'] || []);
+        const n = pool.filter(r => r.callable && r.children.some(c => !c.optedOut && c.reasons.some(x => enabled.includes(x.code)))).length;
+        const label = { students: 'students', parents: 'parents', both: 'students and parents' }[st.audience] || 'students';
+        if (!confirm(`Switch to PRODUCTION?\n\nAll ${n} callable ${label} who need attention will be called automatically, one after another, starting within about 2 minutes (max ${st.dailyLimit} per day, 8 AM–11 PM their local time; the rest carry over to the next day).\n\nThe Test list is kept, so you can switch back at any time.`)) {
+          document.getElementById('p365TestModeToggle').checked = true;
+          return;
+        }
+      } else if (!confirm('Turn Test Mode ON?\n\nOnly students on the Test list will be called automatically. Queued production calls for other students are cancelled before they dial (calls already in progress are not cut off).')) {
+        document.getElementById('p365TestModeToggle').checked = false;
+        return;
+      }
+      await savePrep365Automation({ testMode: on }, on ? 'Test Mode ON — only the Test list is called' : 'Production mode — all eligible students');
+    }
+
+    // Test list entries are typed recipients: 's:<student>' or 'p:<parent>'. Checking a
+    // student never adds their parent, and the other way round.
+    async function addCheckedToPrep365TestList() {
+      const cur = new Set(_p365Auto?.settings?.selectedRecipients || []);
+      if (!p365SelectedKeys().length) return p365NothingTicked();
+      const add = p365SelectedKeys().filter(k => !cur.has(k));
+      if (!add.length) { toast('Those recipients are already on the Test list', 'info'); return; }
+      await savePrep365Automation({ selectedRecipients: [...cur, ...add] }, `Added ${add.length} ${add[0].startsWith('p:') ? 'parent' : 'student'}(s) to the Test list`);
+    }
+    async function removeCheckedFromPrep365TestList() {
+      if (!p365SelectedKeys().length) return p365NothingTicked();
+      const rm = new Set(p365SelectedKeys());
+      const cur = _p365Auto?.settings?.selectedRecipients || [];
+      const next = cur.filter(k => !rm.has(k));
+      if (next.length === cur.length) { toast('None of the checked recipients are on the Test list', 'info'); return; }
+      await savePrep365Automation({ selectedRecipients: next }, `Removed ${cur.length - next.length} recipient(s) from the Test list`);
+    }
+    async function clearPrep365TestList() {
+      if (!confirm('Remove everyone (students and parents) from the Test list?\n\nIn Test Mode this means no automated calls at all.')) return;
+      await savePrep365Automation({ selectedRecipients: [] }, 'Test list cleared');
+    }
+    function showPrep365TestListOnly() {
+      const sel = document.getElementById('prep365FilterCalled');
+      if (sel) sel.value = 'test_selected';
+      filterPrep365Table();
+    }
+    function renderPrep365History() {
+      const body = document.getElementById('p365HistBody');
+      if (!body) return;
+      const rows = _p365Auto?.history || [];
+      const campSel = document.getElementById('p365HCampaign');
+      const campName = id => (CAMPAIGNS || []).find(c => String(c.id) === String(id))?.name || 'Prep365 check-in';
+      if (campSel) {
+        const cur = campSel.value;
+        const ids = [...new Set(rows.map(r => r.campaignId).filter(Boolean))];
+        campSel.innerHTML = '<option value="">All campaigns</option>' + ids.map(id => `<option value="${esc(id)}">${esc(campName(id))}</option>`).join('');
+        campSel.value = ids.includes(cur) ? cur : '';
+      }
+      const v = id => document.getElementById(id)?.value || '';
+      const q = v('p365HSearch').toLowerCase().trim();
+      const nameOf = new Map(_prep365AllCheckins.map(s => [String(p365Id(s)), s.student?.name || 'Student']));
+      const list = rows.filter(r =>
+        (!v('p365HMode') || r.mode === v('p365HMode')) &&
+        (!v('p365HType') || r.recipientType === v('p365HType')) &&
+        (!v('p365HReason') || (r.reasons || []).includes(v('p365HReason'))) &&
+        (!v('p365HCampaign') || String(r.campaignId) === v('p365HCampaign')) &&
+        (!v('p365HStatus') || r.status === v('p365HStatus')) &&
+        (!v('p365HDate') || new Date(r.at).toLocaleDateString('en-CA') === v('p365HDate')) &&
+        (!q || `${r.name || ''} ${r.phone || ''}`.toLowerCase().includes(q)));
+      if (!list.length) {
+        body.innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:24px">${rows.length ? 'No calls match these filters.' : 'No automated calls yet.'}</td></tr>`;
+        return;
+      }
+      const ST = { queued: ['Queued', 'chip-blue'], calling: ['Calling', 'chip-blue'], completed: ['Answered', 'chip-green'], no_answer: ['No answer', 'chip-amber'], failed: ['Failed', 'chip-rose'], cancelled: ['Canceled', 'chip-slate'] };
+      body.innerHTML = list.slice(0, 200).map(r => {
+        const [lbl, cls] = ST[r.status] || [r.status, 'chip-slate'];
+        const about = (r.linkedStudentIds || []).map(id => esc(nameOf.get(String(id)) || 'Student')).join(', ');
+        return `<tr>
+          <td style="white-space:nowrap">${new Date(r.at).toLocaleString()}<div style="font-size:11px;color:#64748B">${esc(r.timeZone || '')}</div></td>
+          <td><span class="badge ${r.mode === 'test' ? 'chip-purple' : 'chip-green'}">${r.mode === 'test' ? 'Test' : 'Production'}</span></td>
+          <td><div style="font-weight:600">${esc(r.name || '—')}</div><div style="font-size:11px;color:#64748B">${r.recipientType === 'parent' ? 'Parent' : 'Student'} · <code>${esc(r.phone || '')}</code></div></td>
+          <td>${about || '—'}</td>
+          <td>${(r.reasons || []).map(c => esc((P365_REASONS.find(x => x.code === c) || {}).label || c)).join('<br>') || '—'}</td>
+          <td><span class="badge ${cls}">${esc(lbl)}</span>${r.telnyxStatus && r.telnyxStatus !== r.status ? `<div style="font-size:11px;color:#64748B">${esc(r.telnyxStatus)}</div>` : ''}</td>
+          <td>${r.durationSeconds ? r.durationSeconds + 's' : '—'}</td>
+          <td>${r.cost != null ? '$' + Number(r.cost).toFixed(4) : '—'}</td>
+          <td>${r.recordingUrl ? `<a href="${esc(r.recordingUrl)}" target="_blank" rel="noopener">▶ Play</a>` : '—'}</td>
+          <td style="font-size:11px"><code title="${esc(r.telnyxCallId || '')}">${esc((r.telnyxCallId || '—').slice(0, 14))}</code>${r.eventId ? `<div>event <code>${esc(r.eventId)}</code></div>` : ''}</td>
+          <td style="font-size:11px;color:#64748B;max-width:220px">${esc(r.failureReason || '')}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function runPrep365AutomationNow() {
+      const btn = document.getElementById('p365AutoRunBtn');
+      btn.disabled = true; btn.textContent = 'Checking…';
+      try {
+        const r = await fetchJson('/api/prep365/automation/run', { method: 'POST' });
+        if (r.skipped) toast('A check is already running', 'info');
+        else if (!r.ok) toast('Check did not run: ' + r.reason, 'error');
+        else toast(`Check done: ${r.called || 0} call(s) queued${r.dryRun ? ' (dry run)' : ''}, ${r.counts?.waiting || 0} waiting`, 'success');
+      } catch (e) { toast('❌ ' + e.message, 'error'); }
+      btn.disabled = false; btn.textContent = '▶ Run check now';
+      await loadPrep365Checkins(false, true);
     }
 
     function setPrep365Filter(type) {
@@ -8418,6 +8996,54 @@
       return { key, label: P365_BLOCK_LABELS[key] || 'Not callable', detail: cs.blockedDetail || key };
     }
 
+    // KPI cards + breakdown line for the current view. Combined = the original
+    // numbers; Students / Parents = counts of THAT group and THEIR OWN phone numbers.
+    let _p365CombinedStats = null;
+    function renderPrep365Counts() {
+      const setCard = (id, label, val) => {
+        const v = document.getElementById(id); if (!v) return;
+        const l = v.previousElementSibling;
+        if (l && !l.dataset.orig) l.dataset.orig = l.textContent;
+        if (l) l.textContent = label || l.dataset.orig;
+        v.textContent = val;
+      };
+      if (!p365InAudienceView()) {
+        const st = _p365CombinedStats || {};
+        setCard('p365_needsAttention', null, st.needsAttention ?? 0);
+        setCard('p365_callable', null, st.callable ?? 0);
+        setCard('p365_calledToday', null, st.calledToday ?? 0);
+        setCard('p365_answered', null, st.answered ?? 0);
+        setCard('p365_noAnswer', null, st.noAnswer ?? 0);
+        setCard('p365_optedOut', null, st.optedOut ?? 0);
+        renderPrep365Breakdown();
+        return;
+      }
+      const parents = _p365Audience === 'parents';
+      const list = (parents ? _p365Recipients.parents : _p365Recipients.students) || [];
+      const n = f => list.filter(f).length;
+      const today = new Date().toDateString();
+      const lastSt = r => String(r.call?.lastCall?.status || '').toLowerCase();
+      const noun = parents ? 'Parents' : 'Students';
+      setCard('p365_needsAttention', `${noun} needing attention`, n(r => r.children.some(c => !c.optedOut && c.reasons.length)));
+      setCard('p365_callable', `Callable ${noun.toLowerCase()} (valid phone)`, n(r => r.callable));
+      setCard('p365_calledToday', 'Called Today', n(r => r.call?.lastCall?.at && new Date(r.call.lastCall.at).toDateString() === today));
+      setCard('p365_answered', 'Answered', n(r => lastSt(r) === 'completed'));
+      setCard('p365_noAnswer', 'No Answer', n(r => ['no-answer', 'no_answer'].includes(lastSt(r))));
+      setCard('p365_optedOut', 'Opted Out', n(r => r.blockedReason === 'opted_out'));
+      const el = document.getElementById('p365Breakdown');
+      if (!el) return;
+      const item = (label, v, color, title) => `<span title="${esc(title)}"><b style="color:${color}">${v}</b> ${label}</span>`;
+      el.innerHTML = [
+        item(`total ${noun.toLowerCase()}`, list.length, '#0F172A', parents ? 'Every parent linked to a student in Prep365 (one per phone number)' : 'Every student synced from Prep365'),
+        item(`callable on their own phone`, n(r => r.callable), '#059669', `Valid ${parents ? 'parent' : 'student'} phone, not opted out, not Do-Not-Contact`),
+        item('missing phone number', n(r => r.blockedReason === 'no_phone'), '#B91C1C', `No ${parents ? 'parent' : 'student'} phone in Prep365`),
+        item('invalid phone number', n(r => r.blockedReason === 'invalid_phone'), '#B45309', 'Number present but not a valid phone number'),
+        ...(parents ? [item("same number as the student's", n(r => r.blockedReason === 'same_as_student'), '#475569', "Parent number equals the child's own phone — can't confirm a parent answers")] : []),
+        item('opted out', n(r => r.blockedReason === 'opted_out'), '#475569', 'Opted out of calls'),
+        item('do not contact', n(r => r.blockedReason === 'do_not_contact'), '#475569', 'Number is on the Do-Not-Contact list'),
+      ].join('<span style="color:#CBD5E1">·</span>');
+    }
+
     let _p365Breakdown = null;
     function renderPrep365Breakdown() {
       const el = document.getElementById('p365Breakdown');
@@ -8441,7 +9067,164 @@
       filterPrep365Table();
     }
 
+    // Students / Parents view: one row per recipient; same search, reason, status and automation filters.
+    function filterPrep365Recipients() {
+      const q = (document.getElementById('prep365SearchInput')?.value || '').toLowerCase().trim();
+      const reasonFilter = document.getElementById('prep365FilterReason')?.value || 'all';
+      const statusFilter = document.getElementById('prep365FilterStatus')?.value || 'all';
+      const calledFilter = document.getElementById('prep365FilterCalled')?.value || 'all';
+      const list = (_p365Audience === 'parents' ? _p365Recipients.parents : _p365Recipients.students) || [];
+      const base = list.filter(rec => {
+        if (q) {
+          const hay = [rec.name, rec.email, rec.phone, ...rec.children.map(c => c.name)].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        const auto = _p365Auto?.recipients?.[rec.key];
+        const last = rec.call?.lastCall?.status || auto?.lastCall?.outcome || '';
+        const st = String(rec.call?.liveStatus || last).toLowerCase().replace('-', '_');
+        if (statusFilter !== 'all') {
+          if (statusFilter === 'completed' && st !== 'completed') return false;
+          if (statusFilter === 'no_answer' && st !== 'no_answer') return false;
+          if (statusFilter === 'failed' && st !== 'failed') return false;
+          if (statusFilter === 'calling' && st !== 'calling') return false;
+          if (statusFilter === 'queued' && st !== 'queued') return false;
+        }
+        if (calledFilter !== 'all') {
+          const wasCalled = Boolean(rec.call?.totalCalls || auto?.lastCall);
+          if (calledFilter === 'called' && !wasCalled) return false;
+          if (calledFilter === 'not_called' && wasCalled) return false;
+          if (calledFilter === 'callable' && !rec.callable) return false;
+          if (calledFilter === 'test_selected' && !p365RecOnTestList(rec)) return false;
+          if (calledFilter === 'auto_due' && !['due', 'queued', 'deferred'].includes(auto?.status)) return false;
+          if (calledFilter === 'auto_waiting' && auto?.status !== 'waiting') return false;
+          if (calledFilter === 'auto_resolved' && auto?.status !== 'resolved') return false;
+        }
+        return true;
+      });
+      const filtered = reasonFilter === 'all' ? base : base.filter(r => p365HasReason(r, reasonFilter));
+      renderPrep365ReasonChips(base, reasonFilter);
+      _p365Filtered = filtered;
+      _p365Page = 1;
+      renderPrep365Page();
+    }
+
+    const p365Days = n => n === null || n === undefined ? '—' : `${n}d`;
+    function p365KidFacts(c) {
+      const a = c.attention || {};
+      const cp = (a.customPrep || []).map(p => `${esc(p.planName)}: ${p.percentComplete ?? '?'}% done${p.expectedPercentByNow != null ? ` (expected ${p.expectedPercentByNow}%)` : ''}`).join('; ');
+      const bits = [
+        a.missedDailyTopics ? `${a.missedDailyTopics} daily topic(s) missed` : '',
+        a.missedWeeklyTopics ? `${a.missedWeeklyTopics} weekly topic(s) missed` : '',
+        a.daysSinceLastTest != null ? `last test ${a.daysSinceLastTest}d ago` : '',
+        a.daysInactive != null ? `inactive ${a.daysInactive}d` : '',
+        cp ? `Custom Prep — ${cp}` : '',
+        a.daysOverdue != null ? `oldest pending ${a.daysOverdue}d` : '',
+      ].filter(Boolean);
+      return bits.join(' · ') || 'No pending activity';
+    }
+    function p365ReasonChipsFor(reasons) {
+      const cls = { NO_RECENT_TESTS: 'chip-rose', CUSTOM_PREP_BEHIND: 'chip-purple', MISSED_ASSIGNED_TOPICS: 'chip-amber', DECLINING_PERFORMANCE: 'chip-rose', INACTIVE: 'chip-slate' };
+      return (reasons || []).map(r => `<span class="chip ${cls[r.code] || 'chip-blue'}" title="${esc(r.detail || r.label || r.code)}">${esc(r.label || r.code)}</span>`).join(' ') || '<span style="color:#64748B">—</span>';
+    }
+    function p365RecCallCell(rec) {
+      const auto = _p365Auto?.recipients?.[rec.key] || null;
+      const live = rec.call?.liveStatus;
+      const last = rec.call?.lastCall;
+      const lastSt = String(live || last?.status || '').toLowerCase();
+      const map = { completed: ['Answered', 'chip-green'], calling: ['Calling…', 'chip-blue'], queued: ['Queued', 'chip-blue'], 'no-answer': ['No answer', 'chip-amber'], no_answer: ['No answer', 'chip-amber'], failed: ['Failed', 'chip-rose'], initiated: ['Calling…', 'chip-blue'] };
+      const [lbl, cls] = map[lastSt] || (lastSt ? [lastSt, 'chip-slate'] : ['Not called', 'chip-slate']);
+      const lastTxt = last?.at ? `<div style="font-size:11px;color:#64748B">${formatRelativeTime(last.at)}${last.durationSeconds ? ' · ' + last.durationSeconds + 's' : ''}</div>` : '';
+      const test = p365RecOnTestList(rec) ? ' <span class="badge chip-purple" title="On the Test Mode list">✓ Test list</span>' : '';
+      return `<div><span class="badge ${cls}">${esc(lbl)}</span>${test}</div>${lastTxt}<div style="margin-top:4px">${auto ? p365AutoCellFor(auto) : ''}</div>`;
+    }
+    function p365TestListBtn(rec) {
+      const canEdit = window._currentUser?.role === 'admin' && _p365Auto?.settings;
+      if (!canEdit) return '';
+      const on = p365RecOnTestList(rec);
+      if (!on && !rec.callable) return '';
+      return `<button type="button" class="btn btn-secondary btn-xs" style="padding:4px 10px;font-size:12px;${on ? 'color:#6D28D9;border-color:#C4B5FD;background:#F5F3FF' : ''}"
+        data-key="${esc(rec.key)}" title="${on ? 'Remove from the Test Mode list' : 'Add to the Test Mode list'}"
+        onclick="event.stopPropagation();togglePrep365TestListKey(this.dataset.key)">${on ? '✓ On Test list' : '＋ Test list'}</button>`;
+    }
+    function p365RecActionCell(rec, viewStudentId) {
+      const view = viewStudentId ? `<button type="button" class="btn btn-secondary btn-xs" style="padding:4px 10px;font-size:12px" data-id="${esc(viewStudentId)}" onclick="openPrep365Drawer(this.dataset.id)">View</button>` : '';
+      if (!rec.callable) {
+        const key = rec.blockedReason;
+        return `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="badge ${key === 'no_phone' || key === 'invalid_phone' ? 'chip-rose' : 'chip-slate'}" style="font-size:11px" title="Cannot be called: ${esc(rec.blockedDetail)}">${esc(P365_BLOCK_LABELS[key] || (key === 'same_as_student' ? 'Same as student phone' : 'Not callable'))}</span>${p365TestListBtn(rec)}${view}</div>`;
+      }
+      const busy = rec.call?.liveStatus;
+      return `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <button type="button" class="btn btn-primary btn-xs" style="padding:4px 10px;font-size:12px;background:#2563EB" ${busy ? 'disabled' : ''}
+          data-key="${esc(rec.key)}" onclick="event.stopPropagation();openPrep365RecipientDialog([this.dataset.key])">${busy ? (busy === 'calling' ? 'Calling…' : 'Queued') : '📞 Call'}</button>${p365TestListBtn(rec)}${view}</div>`;
+    }
+    function p365RecCheckbox(rec) {
+      return `<input type="checkbox" class="p365-rec-checkbox" data-key="${esc(rec.key)}" ${rec.callable ? '' : 'disabled'} ${_p365SelKeys.has(rec.key) ? 'checked' : ''}
+        title="${rec.callable ? 'Select' : esc('Not callable: ' + rec.blockedDetail)}" onchange="togglePrep365RecipientSelect(this.dataset.key, this.checked)">`;
+    }
+
+    function renderPrep365AudTable(list) {
+      const head = document.getElementById('p365AudThead');
+      const body = document.getElementById('p365AudTbody');
+      if (!head || !body) return;
+      const parents = _p365Audience === 'parents';
+      const allBox = `<th style="width:40px;text-align:center"><input type="checkbox" id="p365AudSelectAll" onchange="togglePrep365SelectAll(this.checked)" title="Select all callable"></th>`;
+      head.innerHTML = parents
+        ? `<tr>${allBox}<th>Parent</th><th>Parent phone</th><th>Linked student(s)</th><th>Relationship</th><th>Students' pending activities</th><th>AI call status</th><th>Action</th></tr>`
+        : `<tr>${allBox}<th>Student</th><th>Student phone</th><th>Subjects</th><th title="From daily Custom Prep schedules">Missed daily topics</th><th title="From weekly Custom Prep schedules">Missed weekly topics</th><th title="Prep365 reports days since the last test; it does not yet split daily vs weekly tests">Tests not attempted</th><th>Custom Prep</th><th>Last active</th><th title="Days since the oldest missed topic was due">Days overdue</th><th>Reasons for attention</th><th title="SMS is sent by Prep365 and not reported to this app yet">SMS</th><th>AI call status</th><th>Action</th></tr>`;
+      if (!list.length) {
+        body.innerHTML = `<tr><td colspan="${parents ? 8 : 14}" style="text-align:center;color:var(--muted);padding:32px">${_p365Recipients.error ? 'Could not load: ' + esc(_p365Recipients.error) : `No matching ${parents ? 'parents' : 'students'} found.`}</td></tr>`;
+        return;
+      }
+      body.innerHTML = list.map(rec => {
+        if (parents) {
+          const kids = rec.children.map(c => `<div class="p365-kid"><div class="p365-kid-name">${esc(c.name)}${c.optedOut ? ' <span class="badge chip-slate" style="font-size:10px">opted out — not discussed</span>' : ''}</div>
+              <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px">${p365ReasonChipsFor(c.reasons)}</div>
+              <div class="p365-kid-facts">${p365KidFacts(c)}</div></div>`).join('');
+          return `<tr>
+            <td style="text-align:center">${p365RecCheckbox(rec)}</td>
+            <td><div style="font-weight:600;color:#0F172A">${esc(rec.name)}</div><div style="font-size:11px;color:#64748B">${esc(rec.email || '')}</div></td>
+            <td><code style="font-size:11px;color:#334155">${esc(rec.phone || 'None')}</code></td>
+            <td>${rec.children.map(c => `<div style="font-weight:600">${esc(c.name)}</div>`).join('')}${rec.children.length > 1 ? `<div style="font-size:11px;color:#64748B">${rec.children.length} children · one combined call</div>` : ''}</td>
+            <td>${rec.relationship ? esc(rec.relationship) : '<span style="color:#94A3B8" title="Prep365 does not send the relationship yet">Parent / guardian</span>'}</td>
+            <td style="min-width:300px">${kids}</td>
+            <td style="min-width:170px">${p365RecCallCell(rec)}</td>
+            <td>${p365RecActionCell(rec, null)}</td>
+          </tr>`;
+        }
+        const c = rec.children[0] || { attention: {}, reasons: [] };
+        const a = c.attention || {};
+        const cp = (a.customPrep || []).length
+          ? a.customPrep.map(p => `<div title="${esc(p.planName)}">${p.percentComplete ?? '?'}%${p.expectedPercentByNow != null ? ` <span style="color:#64748B">/ ${p.expectedPercentByNow}% exp.</span>` : ''}${p.percentComplete != null && p.expectedPercentByNow != null && p.percentComplete < p.expectedPercentByNow ? ' <span class="badge chip-purple" style="font-size:10px">behind</span>' : ''}</div>`).join('')
+          : '<span style="color:#94A3B8">No plan</span>';
+        return `<tr>
+          <td style="text-align:center">${p365RecCheckbox(rec)}</td>
+          <td><div style="font-weight:600;color:#0F172A">${esc(rec.name)}</div><div style="font-size:11px;color:#64748B">${esc(rec.email || '')}</div></td>
+          <td><code style="font-size:11px;color:#334155">${esc(rec.phone || 'None')}</code></td>
+          <td>${(a.subjects || []).map(x => `<span class="chip chip-slate">${esc(x)}</span>`).join(' ') || '<span style="color:#94A3B8">—</span>'}</td>
+          <td class="p365-num" title="${esc((a.missedTopicSample || []).join(', '))}">${a.missedDailyTopics || 0}</td>
+          <td class="p365-num">${a.missedWeeklyTopics || 0}</td>
+          <td class="p365-num" style="color:${a.daysSinceLastTest > 7 ? '#F59E0B' : '#0F172A'}">${a.daysSinceLastTest != null ? `${a.daysSinceLastTest}d since last test` : '—'}</td>
+          <td style="white-space:nowrap">${cp}</td>
+          <td style="white-space:nowrap">${a.lastActiveAt ? formatRelativeTime(a.lastActiveAt) : '—'}<div style="font-size:11px;color:#64748B">${a.daysInactive != null ? `inactive ${a.daysInactive}d` : ''}</div></td>
+          <td class="p365-num" style="color:${a.daysOverdue > 7 ? '#EF4444' : '#0F172A'}">${p365Days(a.daysOverdue)}</td>
+          <td><div style="display:flex;gap:4px;flex-wrap:wrap;max-width:240px">${p365ReasonChipsFor(c.reasons)}</div></td>
+          <td><span style="color:#94A3B8" title="Prep365 does not report SMS status to this app yet">—</span></td>
+          <td style="min-width:170px">${p365RecCallCell(rec)}</td>
+          <td>${p365RecActionCell(rec, rec.id)}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function togglePrep365RecipientSelect(key, isChecked) {
+      const rec = [...(_p365Recipients.students || []), ...(_p365Recipients.parents || [])].find(r => r.key === key);
+      if (isChecked && rec?.callable) _p365SelKeys.add(key); else _p365SelKeys.delete(key);
+      updatePrep365BulkCallBtn();
+      updatePrep365TestButtons();
+      syncPrep365SelectAllState();
+    }
+
     function filterPrep365Table() {
+      if (p365InAudienceView()) return filterPrep365Recipients();
       const q = (document.getElementById('prep365SearchInput')?.value || '').toLowerCase().trim();
       const reasonFilter = document.getElementById('prep365FilterReason')?.value || 'all';
       const statusFilter = document.getElementById('prep365FilterStatus')?.value || 'all';
@@ -8478,6 +9261,11 @@
           if (calledFilter === 'called' && !wasCalled) return false;
           if (calledFilter === 'not_called' && wasCalled) return false;
           if (calledFilter === 'callable' && !cs.callable) return false;
+          const autoSt = p365AutoState(s)?.status;
+          if (calledFilter === 'test_selected' && !p365OnTestList(s)) return false;
+          if (calledFilter === 'auto_due' && !['due', 'queued'].includes(autoSt)) return false;
+          if (calledFilter === 'auto_waiting' && autoSt !== 'waiting') return false;
+          if (calledFilter === 'auto_resolved' && autoSt !== 'resolved') return false;
         }
 
         return true;
@@ -8503,12 +9291,14 @@
       const pages = Math.max(1, Math.ceil(total / P365_PAGE_SIZE));
       if (_p365Page > pages) _p365Page = pages;
       const start = (_p365Page - 1) * P365_PAGE_SIZE;
-      renderPrep365Table(_p365Filtered.slice(start, start + P365_PAGE_SIZE));
+      if (p365InAudienceView()) renderPrep365AudTable(_p365Filtered.slice(start, start + P365_PAGE_SIZE));
+      else renderPrep365Table(_p365Filtered.slice(start, start + P365_PAGE_SIZE));
 
+      const noun = _p365Audience === 'parents' ? 'parents' : 'students';
       const info = document.getElementById('p365PageInfo');
       if (info) info.textContent = total
-        ? `Showing ${start + 1}–${Math.min(start + P365_PAGE_SIZE, total)} of ${total} students · Page ${_p365Page} of ${pages}`
-        : 'No students';
+        ? `Showing ${start + 1}–${Math.min(start + P365_PAGE_SIZE, total)} of ${total} ${noun} · Page ${_p365Page} of ${pages}`
+        : `No ${noun}`;
       const prev = document.getElementById('p365PrevPage');
       const next = document.getElementById('p365NextPage');
       if (prev) prev.disabled = _p365Page <= 1;
@@ -8525,8 +9315,11 @@
     // Header checkbox / button state: checked when every callable student in the
     // current filter (all pages) is selected.
     function syncPrep365SelectAllState() {
-      const callable = _p365Filtered.filter(s => s.callStatus?.callable);
-      const all = callable.length > 0 && callable.every(s => _prep365SelectedStudentIds.has(p365Id(s)));
+      const aud = p365InAudienceView();
+      const callable = _p365Filtered.filter(s => aud ? s.callable : s.callStatus?.callable);
+      const all = callable.length > 0 && callable.every(s => aud ? _p365SelKeys.has(s.key) : _prep365SelectedStudentIds.has(p365Id(s)));
+      const acb = document.getElementById('p365AudSelectAll');
+      if (acb) { acb.checked = all; acb.disabled = callable.length === 0; }
       const cb = document.getElementById('prep365SelectAllCheckbox');
       if (cb) { cb.checked = all; cb.disabled = callable.length === 0; }
       const btn = document.getElementById('p365SelectAllBtn');
@@ -8540,7 +9333,7 @@
       const tbody = document.getElementById('prep365CheckinsTableBody');
       if (!tbody) return;
       if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:32px">No matching Prep365 students found.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;color:var(--muted);padding:32px">No matching Prep365 students found.</td></tr>';
         return;
       }
 
@@ -8648,6 +9441,8 @@
               <div style="font-size:12px">${statusBadge} ${durText ? `<span style="font-weight:600;margin-left:4px">${durText}</span>` : ''}</div>
               <div style="font-size:11px;color:#64748B">${lastCallText}</div>
             </td>
+            <td>${p365OnTestList(s) ? '<span class="badge chip-purple" title="On the Test Mode list">✓ Test list</span>' : '<span style="color:#94A3B8">—</span>'}</td>
+            <td>${p365AutoCell(s)}</td>
             <td>${actionHtml}</td>
           </tr>
         `;
@@ -8662,11 +9457,23 @@
         _prep365SelectedStudentIds.delete(studentId);
       }
       updatePrep365BulkCallBtn();
+      updatePrep365TestButtons();
       syncPrep365SelectAllState();
     }
 
     // Selects ONLY callable students, across ALL pages of the current filter.
     function togglePrep365SelectAll(isChecked) {
+      if (p365InAudienceView()) {
+        const callable = _p365Filtered.filter(r => r.callable);
+        if (isChecked === undefined) isChecked = !(callable.length && callable.every(r => _p365SelKeys.has(r.key)));
+        _p365SelKeys.clear();
+        if (isChecked) callable.forEach(r => _p365SelKeys.add(r.key));
+        document.querySelectorAll('.p365-rec-checkbox:not(:disabled)').forEach(cb => { cb.checked = _p365SelKeys.has(cb.dataset.key); });
+        updatePrep365BulkCallBtn();
+        updatePrep365TestButtons();
+        syncPrep365SelectAllState();
+        return;
+      }
       if (isChecked === undefined) {
         const callable = _p365Filtered.filter(s => s.callStatus?.callable);
         isChecked = !(callable.length && callable.every(s => _prep365SelectedStudentIds.has(p365Id(s))));
@@ -8681,16 +9488,17 @@
         cb.checked = _prep365SelectedStudentIds.has(cb.value);
       });
       updatePrep365BulkCallBtn();
+      updatePrep365TestButtons();
       syncPrep365SelectAllState();
     }
 
     function updatePrep365BulkCallBtn() {
       const btn = document.getElementById('btnPrep365BulkCall');
       if (!btn) return;
-      const count = _prep365SelectedStudentIds.size;
+      const count = p365InAudienceView() ? _p365SelKeys.size : _prep365SelectedStudentIds.size;
       btn.style.display = 'inline-flex';
       btn.disabled = count === 0;
-      btn.textContent = `📞 Call selected (${count})`;
+      btn.textContent = `📞 Call selected ${_p365Audience === 'parents' ? 'parents ' : _p365Audience === 'students' ? 'students ' : ''}(${count})`;
       const clr = document.getElementById('p365ClearSelBtn');
       // 'important' priority: the theme's .btn rule forces display with !important
       if (clr) clr.style.setProperty('display', count > 0 ? 'inline-flex' : 'none', 'important');
@@ -8700,6 +9508,7 @@
     let _p365PendingIds = [];
 
     async function openPrep365CallDialog(studentIds) {
+      _p365PendingKeys = [];
       _p365PendingIds = studentIds.filter(id => {
         const cs = _prep365AllCheckins.find(x => p365Id(x) === id)?.callStatus;
         return cs?.callable && !cs.liveStatus;
@@ -8735,7 +9544,45 @@
     }
 
     // "Call selected (N)" button
-    function openPrep365BulkCallModal() { openPrep365CallDialog(Array.from(_prep365SelectedStudentIds)); }
+    function openPrep365BulkCallModal() {
+      if (p365InAudienceView()) return openPrep365RecipientDialog([..._p365SelKeys]);
+      openPrep365CallDialog(Array.from(_prep365SelectedStudentIds));
+    }
+
+    // Students / Parents view: call exactly these recipients on their own numbers.
+    let _p365PendingKeys = [];
+    async function openPrep365RecipientDialog(keys) {
+      const all = [...(_p365Recipients.students || []), ...(_p365Recipients.parents || [])];
+      const chosen = keys.map(k => all.find(r => r.key === k)).filter(r => r && r.callable && !r.call?.liveStatus);
+      _p365PendingIds = [];
+      _p365PendingKeys = chosen.map(r => r.key);
+      if (!chosen.length) { toast('Select at least 1 recipient with a valid phone number', 'warning'); return; }
+      const isDryRun = document.getElementById('prep365ModeBadge')?.textContent.includes('DRY RUN');
+      if (!CAMPAIGNS.length) { try { const d = await api('/campaigns'); CAMPAIGNS = d.campaigns || []; } catch (_) {} }
+      const p365Camp = CAMPAIGNS.find(c => c.type === 'prep365-retention');
+      const opts = [...(p365Camp ? [p365Camp] : []), ...CAMPAIGNS.filter(c => c !== p365Camp && c.status === 'active')]
+        .map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+      const parents = chosen.filter(r => r.type === 'parent');
+      const line = r => r.type === 'parent'
+        ? `<li>${esc(r.name)} — about ${r.children.filter(c => !c.optedOut).map(c => esc(c.name)).join(', ')}</li>`
+        : `<li>${esc(r.name)} (student)</li>`;
+      document.getElementById('prep365BulkModalBody').innerHTML = `
+        <p>Call <strong>${chosen.length} ${parents.length === chosen.length ? 'parent(s)' : parents.length ? 'recipient(s)' : 'student(s)'}</strong>:</p>
+        <ul style="margin:6px 0 0 18px;max-height:140px;overflow:auto;font-size:13px">${chosen.slice(0, 30).map(line).join('')}${chosen.length > 30 ? `<li>…and ${chosen.length - 30} more</li>` : ''}</ul>
+        <p style="font-size:13px;color:#475569;margin-top:8px">${parents.length
+          ? 'Each parent gets one call on the <b>parent’s phone</b> about their linked children who have pending work. Student phones are not used.'
+          : 'Each student is called on their <b>own phone</b>. Parent phones are not used.'}</p>
+        <label style="display:block;font-size:12px;font-weight:600;color:#475569;margin:12px 0 4px">Campaign</label>
+        <select id="p365CallCampaign" style="width:100%">${opts || '<option value="">Prep365 Check-in (default)</option>'}</select>
+        <div style="background:#F1F5F9;padding:12px;border-radius:8px;margin-top:12px;font-size:13px">
+          <div><strong>Mode:</strong> ${isDryRun ? '<span style="color:#D97706;font-weight:700">DRY RUN — no phones will ring (shows who would be called)</span>' : '<span style="color:#059669;font-weight:700">LIVE — real phone calls via Telnyx</span>'}</div>
+          <div style="margin-top:4px">Calls go through the shared call queue: one after another, unanswered calls end after ~4 rings, and you can stop the run from the progress panel.</div>
+        </div>
+        <div id="prep365BulkProgressArea" style="display:none;margin-top:16px;font-weight:600">Starting calls…</div>`;
+      const btn = document.getElementById('btnConfirmBulkCall');
+      btn.style.removeProperty('display'); btn.disabled = false; btn.textContent = isDryRun ? 'Preview Calls' : 'Start Calls';
+      document.getElementById('prep365BulkModal').style.display = 'flex';
+    }
 
     // Row "Call" button — same confirmation dialog, one student
     function triggerPrep365IndividualCall(studentId) { openPrep365CallDialog([studentId]); }
@@ -8743,11 +9590,13 @@
     function closePrep365BulkModal() {
       document.getElementById('prep365BulkModal').style.display = 'none';
       _p365PendingIds = [];
+      _p365PendingKeys = [];
     }
 
     async function executePrep365BulkCall() {
       const studentIds = _p365PendingIds.slice();
-      if (!studentIds.length) return;
+      const recipientKeys = _p365PendingKeys.slice();
+      if (!studentIds.length && !recipientKeys.length) return;
       const campaignId = document.getElementById('p365CallCampaign')?.value || undefined;
 
       const btn = document.getElementById('btnConfirmBulkCall');
@@ -8758,7 +9607,7 @@
       try {
         const res = await api('/prep365/call-students', {
           method: 'POST',
-          body: JSON.stringify({ studentIds, campaignId })
+          body: JSON.stringify(recipientKeys.length ? { recipientKeys, campaignId } : { studentIds, campaignId })
         });
         const skipped = res.skipped || [];
         const plan = res.plan || [];
@@ -8768,7 +9617,7 @@
             ${list(skipped, s => `<li>${esc(s.name || 'Student')} — ${esc(s.reason || 'not callable')}</li>`)}</div>` : '';
         const planHtml = res.dryRun && plan.length ? `
           <div style="margin-top:12px"><strong>Would call (${plan.length}):</strong>
-            ${list(plan, p => `<li>${esc(p.name)} — ${p.contactType === 'parent' ? 'parent ' + esc(p.contactName) : 'student'}</li>`)}</div>` : '';
+            ${list(plan, p => `<li>${esc(p.name)} — ${p.type === 'parent' ? 'parent, about ' + esc((p.children || []).join(', ')) : p.contactType === 'parent' ? 'parent ' + esc(p.contactName) : 'student'}</li>`)}</div>` : '';
         document.getElementById('prep365BulkModalBody').innerHTML = `
           <p style="font-weight:600">${res.dryRun
             ? `Dry run: ${plan.length} student(s) would be called. No phones rang. Set PREP365_DRY_RUN=false to call for real.`
@@ -8777,6 +9626,7 @@
         btn.style.setProperty('display', 'none', 'important'); // theme .btn forces display with !important
         if (!res.dryRun) {
           _prep365SelectedStudentIds.clear();
+          _p365SelKeys.clear();
           updatePrep365BulkCallBtn();
           if (typeof bcpLoad === 'function') bcpLoad();
           schedulePrep365LiveRefresh();
@@ -12836,10 +13686,119 @@
       const rateAdd = document.getElementById('blRateAdd');
       if (rateAdd) rateAdd.style.display = admin ? 'flex' : 'none';
       if (admin) blLoadBackfillStatus();
+      const tfCard = document.getElementById('tfCard');
+      if (tfCard) tfCard.style.display = admin ? '' : 'none';
+      if (admin) loadTelnyxFunds();
       blLoadReconcileStatus();
 
       await blPopulateFilters();
       await Promise.all([blLoadAnalytics(), loadBillingTable(), blLoadRates()]);
+    }
+
+    // ── Telnyx account funds ───────────────────────────────────────────────
+    let _tfData = null, _tfSeq = 0;
+    function tfMoney(n) {
+      if (n == null || !isFinite(n)) return '—';
+      const v = Number(n), a = Math.abs(v);
+      return (v < 0 ? '-$' : '$') + a.toFixed(a > 0 && a < 0.01 ? 4 : 2);
+    }
+    function tfDayLabel(k) {
+      const today = new Date(); const y = new Date(Date.now() - 86400000);
+      const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (k === iso(today)) return 'Today';
+      if (k === iso(y)) return 'Yesterday';
+      return new Date(k + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    }
+    async function loadTelnyxFunds() {
+      const seq = ++_tfSeq;
+      const days = document.getElementById('tfDays')?.value || 14;
+      const cards = document.getElementById('tfCards');
+      if (cards && !_tfData) cards.innerHTML = '<div class="bl-card" style="grid-column:1/-1;color:var(--muted)">Loading Telnyx balance…</div>';
+      try {
+        const d = await api(`/billing/telnyx/account?days=${days}&tzOffset=${new Date().getTimezoneOffset()}`);
+        if (seq !== _tfSeq) return;
+        _tfData = d;
+        renderTelnyxFunds();
+      } catch (e) {
+        if (seq !== _tfSeq) return;
+        if (cards) cards.innerHTML = `<div class="bl-card" style="grid-column:1/-1;color:var(--danger)">${esc(e.message)}</div>`;
+      }
+    }
+    function renderTelnyxFunds() {
+      const d = _tfData; if (!d) return;
+      const b = d.balance, t = d.today || {}, f = d.forecast || {};
+      const alert = document.getElementById('tfAlert');
+      if (alert) {
+        if (d.balanceError) alert.innerHTML = `<div class="tf-alert blocked">⚠️ Could not read the balance from Telnyx: ${esc(d.balanceError)}</div>`;
+        else if (d.status === 'blocked') alert.innerHTML = `<div class="tf-alert blocked">⛔ <strong>No funds left — Telnyx is blocking all calls.</strong> Available balance is ${tfMoney(b.availableCredit)}. Every call (Leads, Classes, Prep365 automation) will fail with “Account is disabled D17” until you add funds in the Telnyx portal.</div>`;
+        else if (d.status === 'low') alert.innerHTML = `<div class="tf-alert low">⚠️ <strong>Low balance:</strong> ${tfMoney(b.availableCredit)} left (alert below ${tfMoney(d.lowThreshold)}).${f.daysLeft != null ? ` About ${f.daysLeft} day(s) left at the current rate.` : ''} Add funds soon so calls don't stop.</div>`;
+        else alert.innerHTML = '';
+      }
+      const cards = document.getElementById('tfCards');
+      if (cards) {
+        const neg = v => v != null && v < 0 ? ' tf-neg' : '';
+        cards.innerHTML = b ? (
+          `<div class="bl-card tf-main"><div class="bl-card-label">Current balance</div><div class="bl-card-val${neg(b.balance)}">${tfMoney(b.balance)}</div><div class="bl-card-sub">Available to spend: <strong class="${b.availableCredit <= 0 ? 'tf-neg' : ''}">${tfMoney(b.availableCredit)}</strong>${b.creditLimit ? ` · credit limit ${tfMoney(b.creditLimit)}` : ''}</div></div>` +
+          blCard('Spent today', tfMoney(t.tracked ? Math.max(t.balanceDrop, t.callSpend) : t.callSpend), `${t.calls || 0} call(s) · ${tfMoney(t.callSpend)} on calls`) +
+          blCard('Added today', `<span class="${t.added > 0 ? 'tf-pos' : ''}">${tfMoney(t.added || 0)}</span>`, 'payments / credits') +
+          blCard('Avg spend / day', tfMoney(f.avgDailySpend7d), 'last 7 days') +
+          blCard('Avg cost / call', f.avgCostPerCall != null ? tfMoney(f.avgCostPerCall) : '—', 'last 7 days') +
+          blCard('Money lasts', f.daysLeft != null ? `${f.daysLeft} day${f.daysLeft === 1 ? '' : 's'}` : '—', f.callsLeft != null ? `≈ ${f.callsLeft.toLocaleString()} more calls` : 'not enough usage yet') +
+          (b.pending || b.frozen ? blCard('Pending / on hold', tfMoney((b.pending || 0) + (b.frozen || 0)), 'not yet settled by Telnyx') : '')
+        ) : '<div class="bl-card" style="grid-column:1/-1;color:var(--muted)">Balance unavailable.</div>';
+      }
+      const today = document.getElementById('tfToday');
+      if (today) {
+        today.innerHTML = t.tracked
+          ? `<div class="tf-flow">Today: started with <b>${tfMoney(t.opening)}</b> <span>＋ added <b class="tf-pos">${tfMoney(t.added)}</b></span> <span>− spent <b class="tf-neg">${tfMoney(t.balanceDrop)}</b></span> <span>= remaining <b>${tfMoney(t.closing)}</b></span>
+              <span style="color:var(--muted);font-size:12px;margin-left:auto">Spent = calls ${tfMoney(t.callSpend)}${t.other > 0 ? ` + other Telnyx charges ${tfMoney(t.other)}` : ''}</span></div>`
+          : `<div class="tf-flow" style="color:var(--muted)">Daily start/end balance tracking has just started — it fills in over the next few hours (the balance is recorded every 5 minutes).</div>`;
+      }
+      const body = document.getElementById('tfDaysBody');
+      if (body) {
+        body.innerHTML = (d.days || []).map(x => {
+          const spent = x.tracked ? Math.max(x.balanceDrop, x.callSpend) : x.callSpend;
+          const dash = '<span style="color:var(--muted)">—</span>';
+          return `<tr>
+            <td data-label="Day"><strong>${esc(tfDayLabel(x.date))}</strong></td>
+            <td data-label="Start">${x.tracked ? tfMoney(x.opening) : dash}</td>
+            <td data-label="Added">${x.added > 0 ? `<span class="tf-pos">+${tfMoney(x.added)}</span>` : (x.tracked ? tfMoney(0) : dash)}</td>
+            <td data-label="Spent"><strong class="${spent > 0 ? 'tf-neg' : ''}">${spent > 0 ? '-' : ''}${tfMoney(spent)}</strong></td>
+            <td data-label="Calls cost">${tfMoney(x.callSpend)}</td>
+            <td data-label="Other" title="Phone number rental, SMS, fees and other Telnyx charges that are not calls">${x.tracked ? tfMoney(x.other) : dash}</td>
+            <td data-label="End"><span class="${x.tracked && x.closing < 0 ? 'tf-neg' : ''}">${x.tracked ? tfMoney(x.closing) : dash}</span></td>
+            <td data-label="Calls">${x.calls}</td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:18px">No data yet.</td></tr>';
+      }
+      renderTelnyxWhere();
+      const foot = document.getElementById('tfFoot');
+      if (foot) foot.innerHTML =
+        `Balance comes live from Telnyx. <strong>Calls cost</strong> = your AI calls (Telnyx-reconciled or estimated). <strong>Other Telnyx charges</strong> = anything else that lowered the balance (phone number rental, SMS, fees). ` +
+        (d.trackingSince ? `Daily balance tracking since ${new Date(d.trackingSince).toLocaleString()}; days before that show call costs only.` : '') +
+        (d.spendError ? ` <span style="color:var(--danger)">Call costs unavailable: ${esc(d.spendError)}</span>` : '');
+      const upd = document.getElementById('tfUpdated');
+      if (upd && b) upd.textContent = 'Updated ' + new Date(b.fetchedAt).toLocaleTimeString();
+    }
+    function renderTelnyxWhere() {
+      const el = document.getElementById('tfWhere'); if (!el || !_tfData) return;
+      const range = document.getElementById('tfWhereRange')?.value || 'week';
+      const list = (_tfData.where || {})[range] || [];
+      const total = list.reduce((s, x) => s + x.cost, 0);
+      const t = _tfData.today || {};
+      let otherTotal = 0;
+      if (range === 'today') otherTotal = t.other || 0;
+      else {
+        const n = range === 'week' ? 7 : (_tfData.days || []).length;
+        otherTotal = (_tfData.days || []).slice(0, n).reduce((s, x) => s + (x.other || 0), 0);
+      }
+      const rows = list.map(x => ({ ...x })); if (otherTotal > 0.0001) rows.push({ name: 'Other Telnyx charges (numbers, SMS, fees)', cost: otherTotal, calls: null });
+      const grand = total + (otherTotal > 0.0001 ? otherTotal : 0);
+      el.innerHTML = rows.length ? rows.map(x => {
+        const pct = grand > 0 ? Math.round(x.cost / grand * 100) : 0;
+        return `<div class="tf-where-row"><div style="display:flex;justify-content:space-between;gap:10px"><span>${esc(x.name)}${x.calls != null ? ` <span style="color:var(--muted);font-size:11px">· ${x.calls} call${x.calls === 1 ? '' : 's'}</span>` : ''}</span><strong>${tfMoney(x.cost)} <span style="color:var(--muted);font-weight:500;font-size:11px">${pct}%</span></strong></div><div class="tf-bar"><span style="width:${pct}%"></span></div></div>`;
+      }).join('') + `<div style="display:flex;justify-content:space-between;padding:8px 0;font-size:13px"><strong>Total</strong><strong>${tfMoney(grand)}</strong></div>`
+        : '<div style="color:var(--muted);font-size:13px;padding:12px 0">No spending in this period.</div>';
     }
 
     async function blLoadBackfillStatus() {

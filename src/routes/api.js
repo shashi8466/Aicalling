@@ -1672,16 +1672,28 @@ router.get(['/prep365/checkins', '/prep365/candidates'], async (req, res) => {
 router.post('/prep365/call-students', handlePrep365CallStudents);
 async function handlePrep365CallStudents(req, res) {
   try {
-    const { studentIds, campaignId } = req.body || {};
-    if (!Array.isArray(studentIds) || !studentIds.length) {
-      return res.status(400).json({ error: 'studentIds array is required' });
-    }
-    if (studentIds.length > 500) return res.status(400).json({ error: 'Too many students in one request (max 500)' });
+    const { studentIds, recipientKeys, campaignId } = req.body || {};
+    // Phones ring only for a signed-in user's click — never for the server-to-server key.
+    if (req.user?.id === 'prep365_service') return res.status(403).json({ error: 'Use POST /api/prep365/automation/requests to ask for a call' });
     if (campaignId) {
       const { data: camp } = await supabase.from('campaigns').select('id').eq('id', campaignId).maybeSingle();
       if (!camp) return res.status(400).json({ error: 'Unknown campaign' });
     }
     const prep365Calling = require('../services/prep365Calling');
+    // Students / Parents views: exact recipients (s:<id> / p:<phone>).
+    if (Array.isArray(recipientKeys)) {
+      if (!recipientKeys.length) return res.status(400).json({ error: 'recipientKeys must not be empty' });
+      if (recipientKeys.length > 500) return res.status(400).json({ error: 'Too many recipients in one request (max 500)' });
+      const result = await prep365Calling.startRecipientCalls({
+        recipientKeys, campaignId: campaignId || null,
+        user: req.user?.email || req.user?.id, dryRun: process.env.PREP365_DRY_RUN === 'true',
+      });
+      return res.json({ ok: true, ...result });
+    }
+    if (!Array.isArray(studentIds) || !studentIds.length) {
+      return res.status(400).json({ error: 'studentIds array is required' });
+    }
+    if (studentIds.length > 500) return res.status(400).json({ error: 'Too many students in one request (max 500)' });
     const result = await prep365Calling.startCalls({
       studentIds,
       campaignId: campaignId || null,
@@ -1715,6 +1727,74 @@ router.post('/prep365/sync', async (req, res) => {
  * One calling path only: eligibility check + shared bulk-call queue.
  */
 router.post('/prep365/call-selected', handlePrep365CallStudents);
+
+/**
+ * Prep365 automation (Test Mode / Production Mode) — see services/prep365Automation.js
+ *   GET  /api/prep365/automation       status, settings, per-student automation state
+ *   PUT  /api/prep365/automation       admin: { testMode?, selectedStudentIds?, waitMinutes?, dailyLimit?, enabledReasons? }
+ *   POST /api/prep365/automation/run   admin: run one automation pass now (same rules as the schedule)
+ */
+const { requireAdmin: requireAdminRole } = require('../middleware/auth');
+router.get('/prep365/automation', async (req, res) => {
+  try { res.json(await require('../services/prep365Automation').getStatus()); }
+  catch (e) { logger.error('automation status: ' + e.message); res.status(500).json({ error: e.message }); }
+});
+router.put('/prep365/automation', requireAdminRole, async (req, res) => {
+  try {
+    const automation = require('../services/prep365Automation');
+    const settings = await automation.updateSettings(req.body || {}, { id: req.user?.id, email: req.user?.email });
+    res.json({ ok: true, settings });
+  } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+router.post('/prep365/automation/run', requireAdminRole, async (req, res) => {
+  try {
+    const result = await require('../services/prep365Automation').runOnce({ trigger: 'manual:' + (req.user?.email || 'admin') });
+    res.json(result);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+/**
+ * GET /api/prep365/recipients — Students and Parents views.
+ * Built on the server from the synced list (same rules the automation uses):
+ * parents are linked to students only as Prep365 lists them.
+ */
+router.get('/prep365/recipients', async (req, res) => {
+  try {
+    const R = require('../services/prep365Recipients');
+    const prep365Calling = require('../services/prep365Calling');
+    const store = await require('../services/prep365StudentStore').getStudents();
+    const [dnc, live] = await Promise.all([
+      prep365Calling.getDncPhones().catch(() => new Set()),
+      prep365Calling.getRecipientCallState(),
+    ]);
+    const { students, parents } = R.buildRecipients(store.students || [], dnc);
+    const now = Date.now();
+    const view = rec => ({ ...R.toView(rec, now), call: live.get(rec.key) || null });
+    res.json({ students: students.map(view), parents: parents.map(view), syncedAt: store.syncedAt || store.updatedAt || null });
+  } catch (e) {
+    logger.error('prep365 recipients: ' + e.message);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+/**
+ * POST /api/prep365/automation/requests   (Prep365 server, Bearer PREP365_API_KEY)
+ *   { eventId, recipientType: 'student'|'parent', studentId, parentId?, parentPhone?,
+ *     linkedStudentIds?, timeZone?, reason?, activities?, deadline?, campaignId?, reminderStage? }
+ * → { status: accepted|deferred|rejected, requestId, eventId, reason }   (idempotent by eventId)
+ * GET  /api/prep365/automation/results?since=ISO   finished automated calls for Prep365 to pull.
+ */
+const prep365ServiceOrAdmin = (req, res, next) => (req.user?.id === 'prep365_service' ? next() : requireAdminRole(req, res, next));
+router.post('/prep365/automation/requests', prep365ServiceOrAdmin, async (req, res) => {
+  try {
+    const r = await require('../services/prep365Automation').receiveRequest(req.body || {});
+    res.status(r.duplicate ? 200 : (r.status === 'rejected' ? 422 : 202)).json(r);
+  } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+router.get('/prep365/automation/results', prep365ServiceOrAdmin, async (req, res) => {
+  try { res.json({ results: await require('../services/prep365Automation').getResults({ since: req.query.since || null, limit: req.query.limit }) }); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
 
 /**
  * 4. GET /api/prep365/call-log and GET /call-log

@@ -39,7 +39,43 @@ function customScriptExpectsReply(script) {
   return /\?["'”’)\s]*$/.test(speakableScript(script));
 }
 
+// Parent calls about several children (Parents view / automation): one combined call.
+function prep365ChildList(lead) {
+  const kids = lead?.qualification?.prep365Children;
+  return Array.isArray(kids) && kids.length > 1 ? kids : null;
+}
+function prep365ChildFirstNames(lead) {
+  const kids = prep365ChildList(lead);
+  if (!kids) return null;
+  const names = kids.map(k => speakName(String(k.name || 'your child').split(' ')[0]));
+  return names.length <= 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+const joinAnd = list => list.length <= 1 ? (list[0] || '') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+
+/** "Rahul hasn't logged in for 13 days and has 5 assigned topics still unfinished. Priya hasn't taken …" */
+function prep365MultiChildSummary(lead) {
+  const kids = prep365ChildList(lead);
+  if (!kids) return '';
+  return kids.map(k => {
+    const byCode = Object.fromEntries((k.reasons || []).map(r => [r.code || r, r]));
+    const act = k.snapshot?.activity || {};
+    const plan = (k.snapshot?.customPrep || [])[0] || {};
+    const missed = /(\d+)\s+Custom Prep topic/i.exec(byCode.MISSED_ASSIGNED_TOPICS?.detail || '');
+    const v = [];
+    if (byCode.INACTIVE) v.push(act.daysInactive ? `hasn't logged in to Prep365 for ${act.daysInactive} days` : `hasn't logged in to Prep365 recently`);
+    if (byCode.NO_RECENT_TESTS) v.push(act.daysSinceLastTest ? `hasn't taken a practice test in ${act.daysSinceLastTest} days` : `hasn't taken a practice test recently`);
+    if (byCode.MISSED_ASSIGNED_TOPICS) v.push(missed ? `has ${missed[1]} assigned topics still unfinished` : 'has missed some assigned daily or weekly topics');
+    if (byCode.CUSTOM_PREP_BEHIND) v.push(plan.percentComplete !== undefined && plan.expectedPercentByNow !== undefined
+      ? `is behind on the Custom Prep plan, ${Math.round(plan.percentComplete)}% done when about ${Math.round(plan.expectedPercentByNow)}% was expected by now`
+      : 'is behind on the Custom Prep plan');
+    if (byCode.DECLINING_PERFORMANCE) v.push('has had recent test scores drop');
+    const name = speakName(String(k.name || 'Your child').split(' ')[0]);
+    return `${name} ${joinAnd(v.length ? v : ['has some pending study tasks'])}`;
+  }).join('. ');
+}
+
 function getPrep365PendingPoints(lead, isParent = false) {
+  if (isParent && prep365ChildList(lead)) return `I noticed that ${prep365MultiChildSummary(lead)}.`;
   const points = lead.qualification?.prep365TalkingPoints || lead.notes || '';
   const subj = isParent ? (lead.qualification?.prep365StudentName || lead.fullName || 'they') : 'you';
   const has = isParent ? 'has' : 'have';
@@ -76,7 +112,7 @@ const CAMPAIGNS = {
     isPrep365: true,
     opener: (lead) => {
       const isParent = lead.qualification?.prep365RecipientType === 'parent';
-      const studentFirst = (lead.qualification?.prep365StudentName || lead.fullName || 'there').split(' ')[0];
+      const studentFirst = prep365ChildFirstNames(lead) || (lead.qualification?.prep365StudentName || lead.fullName || 'there').split(' ')[0];
       const parentName = lead.parentName || lead.fullName || 'there';
       if (isParent) {
         return `Hi, this is Annie from Prep365. Am I speaking with ${parentName}, parent of ${studentFirst}?`;
@@ -85,7 +121,7 @@ const CAMPAIGNS = {
     },
     turn0Line: (lead) => {
       const isParent = lead.qualification?.prep365RecipientType === 'parent';
-      const studentFirst = (lead.qualification?.prep365StudentName || lead.fullName || 'there').split(' ')[0];
+      const studentFirst = prep365ChildFirstNames(lead) || (lead.qualification?.prep365StudentName || lead.fullName || 'there').split(' ')[0];
       const pendingText = getPrep365PendingPoints(lead, isParent);
       if (isParent) {
         return `Great! I'm calling for a quick check-in on ${studentFirst}'s SAT prep. ${pendingText} We want to help ${studentFirst} stay on track — could you encourage them to log in to Prep365 today to complete a topic or test? Also, is anything blocking their study right now?`;
@@ -94,12 +130,18 @@ const CAMPAIGNS = {
     },
     systemContext: (lead) => {
       const points = lead.qualification?.prep365TalkingPoints || lead.notes || '';
+      const isParent = lead.qualification?.prep365RecipientType === 'parent';
+      const kids = prep365ChildFirstNames(lead) || speakName(lead.qualification?.prep365StudentName || '');
+      const who = isParent
+        ? `You are speaking with a PARENT: ${lead.fullName}. Their child(ren) on this call: ${kids}.
+Only discuss these children and only their pending Prep365 work below. Never mention any other student.`
+        : `Student Name: ${lead.fullName}`;
       return `━━━ CAMPAIGN: PREP365 STUDY PLAN CHECK-IN ━━━
 You are Annie from Prep365.
 NEVER mention Test Prep Pundits. Prep365 is an independent learning platform.
-Student Name: ${lead.fullName}
+${who}
 Context & Talking Points:
-${points}
+${prep365ChildList(lead) ? prep365MultiChildSummary(lead) + '.' : points}
 
 INSTRUCTIONS:
 - This is an existing student check-in, NOT an admissions sales pitch.
@@ -622,6 +664,7 @@ function prep365Facts(lead) {
   if (byCode.DECLINING_PERFORMANCE) phrases.push(facts.scoreChange ? `${S.your} recent test average dropped ${facts.scoreChange}` : `${S.your} recent test scores have dropped`);
   facts.reasons = phrases.length <= 1 ? (phrases[0] || `${S.have} some pending study tasks`)
     : `${phrases.slice(0, -1).join(', ')}, and ${phrases[phrases.length - 1]}`;
+  if (isParent && prep365ChildList(lead)) facts.reasons = prep365MultiChildSummary(lead);
   return facts;
 }
 
@@ -640,7 +683,7 @@ function speakName(n) {
 /** Fill {placeholders} for one call. Unknown placeholders are left as-is. */
 function fillPlaceholders(text, lead = {}, vars = {}) {
   const isParent = lead.qualification?.prep365RecipientType === 'parent';
-  const studentName = speakName(lead.qualification?.prep365StudentName || lead.fullName || '');
+  const studentName = (isParent && prep365ChildFirstNames(lead)) || speakName(lead.qualification?.prep365StudentName || lead.fullName || '');
   const values = {
     firstName: speakName((lead.fullName || 'there').split(' ')[0]),
     fullName: speakName(lead.fullName || ''),

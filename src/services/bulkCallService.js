@@ -23,6 +23,7 @@ const supabase = require('../db/supabase');
 const callSvc  = require('./twilioService'); // shim → telnyxService
 const logger   = require('../logger');
 const { isPrep365Lead } = require('../utils/prep365');
+const PREP365_SOURCES = new Set(['prep365-checkins', 'prep365-automation']);
 
 const CONCURRENCY       = Math.max(1, parseInt(process.env.BULK_CALL_CONCURRENCY) || 1);
 const RING_TIMEOUT_SECS = Math.max(5, parseInt(process.env.BULK_CALL_RING_TIMEOUT_SECS) || 24);
@@ -121,6 +122,7 @@ function summary(run) {
     label: run.meta.label || run.meta.campaignId || 'Bulk AI Calls',
     campaignId: run.meta.campaignId || null,
     classId: run.meta.classId || null,
+    source: run.meta.source || '',
     total: run.jobs.length,
     ...c,
     processed: c.completed + c.noAnswer + c.failed + c.skipped + c.canceled,
@@ -252,9 +254,23 @@ async function dial(job) {
 
   const { data: lead, error } = await supabase.from('leads').select('*').eq('id', job.leadId).single();
   if (error || !lead) return finish(job, 'skipped', 'lead-not-found');
-  // Prep365 students may only be dialed by a run an admin started from the
-  // Student Check-ins page — never via Leads/Classes bulk runs.
-  if (isPrep365Lead(lead) && run.meta.source !== 'prep365-checkins') return finish(job, 'skipped', 'prep365-checkins-only');
+  // Prep365 students may only be dialed by a Student Check-ins run (an admin's
+  // manual call) or the Prep365 automation — never via Leads/Classes bulk runs.
+  if (isPrep365Lead(lead) && !PREP365_SOURCES.has(run.meta.source)) return finish(job, 'skipped', 'prep365-checkins-only');
+  // Automated calls are re-validated at the last moment against the CURRENT
+  // Test Mode / selection, the student's progress and local calling hours.
+  if (run.meta.source === 'prep365-automation') {
+    const automation = require('./prep365Automation');
+    const check = await automation.checkBeforeDial(lead);
+    if (job.state !== 'dialing') return;               // stopped while checking
+    if (!check.ok) {
+      finish(job, 'canceled', 'automation-recheck:' + check.reason);
+      await restoreStatuses([job]);
+      await automation.onCancelled(lead, check.reason).catch(() => {});
+      logger.info(`[BULK] run=${run.id} lead=${job.leadId} automated call cancelled before dialing: ${check.reason}`);
+      return;
+    }
+  }
   const phone = normalisePhone(lead.phone);
   if (!phone) {
     job.error = `invalid-phone:${lead.phone || 'missing'}`;
@@ -316,6 +332,10 @@ async function dial(job) {
     if (idx >= 0) Object.assign(attempts[idx], { status: 'failed', error: err.message, endTime: new Date().toISOString() });
     await supabase.from('leads').update({ status: 'failed', call_attempts: attempts }).eq('id', job.leadId);
     broadcast('lead-updated', { leadId: job.leadId });
+    // Automated call that never rang: record it and let the automation retry later.
+    if (run.meta.source === 'prep365-automation') {
+      require('./prep365Automation').onDialFailed(lead, err.message).catch(() => {});
+    }
     return finish(job, 'failed', `provider-rejected:${err.message}`);
   }
 

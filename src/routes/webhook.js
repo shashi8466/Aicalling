@@ -1268,6 +1268,12 @@ router.post('/call/status', async (req, res) => {
 
       // ── Prep365 outcome reporting ──────────────────────────────────────────
       const isPrep365 = lead.source === 'Prep365' || lead.qualification?.prep365OutreachId || lead.campaignId === '4b6bb650-e951-4607-9624-02485f9f9d1c';
+      // Automated (Test/Production) calls: record the final status in the automation call history.
+      if (lead.qualification?.prep365Automation) {
+        require('../services/prep365Automation').onCallTerminal(lead, attempt, {
+          status: CallStatus, duration: CallDuration, callId: CallSid, answeredBy: req.body.AnsweredBy || '',
+        }).catch(() => {});
+      }
       const prep365OutreachId = lead.qualification?.prep365OutreachId || attempt?.prep365OutreachId;
       if (prep365OutreachId) {
         const prep365Svc = require('../services/prep365Service');

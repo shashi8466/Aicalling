@@ -73,6 +73,8 @@ async function getLocalCallState() {
   for (const l of data || []) {
     const sid = l.qualification?.prep365StudentId;
     if (!sid) continue;
+    // Calls to a parent recipient (Parents view / automation) belong to the parent, not this student's row.
+    if (String(l.qualification?.prep365RecipientKey || '').startsWith('p:')) continue;
     const attempts = Array.isArray(l.call_attempts) ? l.call_attempts : [];
     const last = attempts[attempts.length - 1] || null;
     const prev = map.get(sid);
@@ -132,8 +134,36 @@ async function getPrep365CampaignId() {
   return PREP365_CAMPAIGN_ID;
 }
 
+/**
+ * Latest call state per RECIPIENT key ('s:<id>' / 'p:<phone>'), from leads
+ * created for Students/Parents-view calls and the automation.
+ */
+async function getRecipientCallState() {
+  const { data, error } = await supabase.from('leads')
+    .select('id, status, last_call_at, call_attempts, qualification')
+    .eq('source', 'Prep365');
+  if (error) return new Map();
+  const map = new Map();
+  for (const l of data || []) {
+    const q = l.qualification || {};
+    const key = q.prep365RecipientKey || (q.prep365StudentId && q.prep365RecipientType !== 'parent' ? 's:' + q.prep365StudentId : null);
+    if (!key) continue;
+    const prev = map.get(key);
+    if (prev && Date.parse(prev.lastCallAt || 0) >= Date.parse(l.last_call_at || 0)) continue;
+    const attempts = Array.isArray(l.call_attempts) ? l.call_attempts : [];
+    const last = attempts[attempts.length - 1] || null;
+    map.set(key, {
+      leadId: l.id, leadStatus: l.status, lastCallAt: l.last_call_at,
+      liveStatus: ['queued', 'calling'].includes(l.status) ? l.status : null,
+      lastCall: last ? { status: last.status, at: last.startTime, durationSeconds: last.duration || last.durationSeconds || 0 } : null,
+      totalCalls: attempts.length,
+    });
+  }
+  return map;
+}
+
 /** Create or update the lead that represents this student's call. */
-async function upsertCallLead(s, contact, campaignId) {
+async function upsertCallLead(s, contact, campaignId, extraQual = {}) {
   const st = s.student || {};
   const qual = {
     prep365StudentId: st.id,
@@ -143,13 +173,15 @@ async function upsertCallLead(s, contact, campaignId) {
     prep365Reasons: s.reasons || [],
     prep365Snapshot: { activity: s.activity || {}, tests: s.tests || {}, customPrep: s.customPrep || [] },
     prep365Student: st,
+    ...extraQual,
   };
   const notes = s.talkingPoints || (s.reasons || []).map(r => r.label || r.code).join('; ');
 
-  // Reuse this student's Prep365 lead for the same number, if any.
+  // Reuse this student's Prep365 lead for the same number and recipient type, if any.
   const { data: rows } = await supabase.from('leads').select('id, qualification')
     .eq('source', 'Prep365').eq('phone', contact.phone);
-  const existing = (rows || []).find(r => r.qualification?.prep365StudentId === st.id) || null;
+  const existing = (rows || []).find(r => r.qualification?.prep365StudentId === st.id &&
+    (r.qualification?.prep365RecipientType || 'student') === contact.type) || null;
 
   if (existing) {
     const lead = await Lead.findById(existing.id);
@@ -172,6 +204,134 @@ async function upsertCallLead(s, contact, campaignId) {
     campaignId,
     qualification: qual,
   });
+}
+
+/** Facts about one child for a parent call (only what the script needs). */
+function childForCall(c) {
+  const st = c.student || {};
+  return {
+    id: String(st.id || ''), name: st.name || 'your child',
+    reasons: c.reasons || [], talkingPoints: c.talkingPoints || '',
+    snapshot: { activity: c.activity || {}, tests: c.tests || {}, customPrep: c.customPrep || [] },
+  };
+}
+
+/**
+ * Lead for a Students/Parents recipient (see prep365Recipients).
+ *  student → that student's own phone, their own pending work.
+ *  parent  → the parent's phone; `kids` = the linked children who need attention
+ *            (one combined call, never children without pending work).
+ */
+async function upsertRecipientLead(rec, kids, campaignId, extraQual = {}) {
+  if (!rec.phone) throw new Error('No valid phone number');
+  if (rec.type === 'student') {
+    return upsertCallLead(rec.children[0], { type: 'student', name: rec.name, phone: rec.phone }, campaignId,
+      { prep365RecipientKey: rec.key, ...extraQual });
+  }
+  if (!kids || !kids.length) throw new Error('No linked student needs attention');
+  // Two Prep365 records with the same name under one parent are almost always the
+  // same child with duplicate accounts: speak about them once (reasons merged).
+  const children = [];
+  for (const c of kids.map(childForCall)) {
+    const same = children.find(x => x.name.trim().toLowerCase() === c.name.trim().toLowerCase());
+    if (!same) { children.push({ ...c, ids: [c.id] }); continue; }
+    same.ids.push(c.id);
+    const codes = new Set(same.reasons.map(r => r.code || r));
+    same.reasons = [...same.reasons, ...c.reasons.filter(r => !codes.has(r.code || r))];
+    if (!(same.snapshot.customPrep || []).length && (c.snapshot.customPrep || []).length) same.snapshot = c.snapshot;
+    same.talkingPoints = same.talkingPoints || c.talkingPoints;
+  }
+  const first = children[0];
+  const qual = {
+    prep365RecipientType: 'parent',
+    prep365RecipientKey: rec.key,
+    prep365ParentId: rec.id || null,
+    prep365ParentName: rec.name,
+    prep365StudentId: first.id,
+    prep365StudentIds: kids.map(k => String(k.student?.id || '')),
+    prep365StudentName: first.name,
+    prep365Children: children,
+    prep365TalkingPoints: children.map(c => c.talkingPoints).filter(Boolean).join(' '),
+    prep365Reasons: children.length === 1 ? first.reasons : [],
+    prep365Snapshot: children.length === 1 ? first.snapshot : {},
+    prep365Student: null,
+    ...extraQual,
+  };
+  const notes = qual.prep365TalkingPoints || children.map(c => `${c.name}: ${(c.reasons || []).map(r => r.label || r.code || r).join('; ')}`).join(' | ');
+
+  const { data: rows } = await supabase.from('leads').select('id, qualification')
+    .eq('source', 'Prep365').eq('phone', rec.phone);
+  const existing = (rows || []).find(r => r.qualification?.prep365RecipientKey === rec.key) || null;
+  if (existing) {
+    const lead = await Lead.findById(existing.id);
+    lead.fullName = rec.name;
+    lead.campaignId = campaignId;
+    lead.notes = notes;
+    lead.qualification = { ...(lead.qualification || {}), ...qual };
+    await lead.save();
+    return lead;
+  }
+  return Lead.create({
+    fullName: rec.name, phone: rec.phone, email: rec.email || '', grade: '',
+    source: 'Prep365', status: 'new', courseInterest: 'Prep365 Check-in (parent)',
+    notes, campaignId, qualification: qual,
+  });
+}
+
+/**
+ * Manual calls from the Students or Parents view: exactly the selected
+ * recipients, each on its own phone number (a student is never swapped for a
+ * parent or the other way round).
+ */
+async function startRecipientCalls({ recipientKeys, campaignId, user, dryRun }) {
+  const keys = [...new Set((recipientKeys || []).map(String))];
+  if (!keys.length) throw new Error('Select at least one recipient');
+  const { buildRecipients, childrenNeedingAttention, codesOf } = require('./prep365Recipients');
+  const store = await prep365Store.getStudents();
+  const [dnc, live] = await Promise.all([getDncPhones(), getRecipientCallState()]);
+  const { byKey } = buildRecipients(store.students || [], dnc);
+
+  const skipped = [], toCall = [], seenPhones = new Set();
+  for (const key of keys) {
+    const rec = byKey.get(key);
+    if (!rec) { skipped.push({ key, name: '', reason: 'Not in the synced list (sync again)' }); continue; }
+    if (!rec.callable) { skipped.push({ key, name: rec.name, reason: rec.blockedDetail }); continue; }
+    const ls = live.get(key)?.liveStatus;
+    if (ls) { skipped.push({ key, name: rec.name, reason: `Already ${ls}` }); continue; }
+    if (seenPhones.has(rec.phone)) { skipped.push({ key, name: rec.name, reason: 'Same number already in this batch' }); continue; }
+    // Parents: only children with pending work are discussed; with none there is nothing to say.
+    const kids = rec.type === 'parent' ? childrenNeedingAttention(rec, null) : rec.children;
+    if (rec.type === 'parent' && !kids.length) { skipped.push({ key, name: rec.name, reason: 'No linked student needs attention' }); continue; }
+    seenPhones.add(rec.phone);
+    toCall.push({ rec, kids });
+  }
+
+  const finalCampaignId = campaignId || await getPrep365CampaignId();
+  const plan = toCall.map(({ rec, kids }) => ({
+    key: rec.key, type: rec.type, name: rec.name,
+    children: rec.type === 'parent' ? kids.map(k => k.student?.name || 'Student') : [],
+    reasons: [...new Set(kids.flatMap(k => codesOf(k)))],
+  }));
+  logger.info(`[Prep365] Manual recipient call by ${user || 'unknown'}: selected=${keys.length} toCall=${toCall.length} skipped=${skipped.length} dryRun=${Boolean(dryRun)}`);
+  if (dryRun || !toCall.length) return { dryRun: Boolean(dryRun), queued: 0, plan, skipped, campaignId: finalCampaignId };
+
+  const leadIds = [];
+  for (const { rec, kids } of toCall) {
+    try {
+      const lead = await upsertRecipientLead(rec, kids, finalCampaignId);
+      leadIds.push(String(lead._id || lead.id));
+    } catch (err) {
+      skipped.push({ key: rec.key, name: rec.name, reason: 'Could not prepare call: ' + err.message });
+    }
+  }
+  if (!leadIds.length) return { dryRun: false, queued: 0, plan, skipped, campaignId: finalCampaignId };
+  const run = await bulkCallService.enqueue({
+    leadIds, campaignId: finalCampaignId, counselor: user || 'admin',
+    label: `Prep365 ${toCall.every(t => t.rec.type === 'parent') ? 'Parents' : toCall.every(t => t.rec.type === 'student') ? 'Students' : 'Check-ins'} (${leadIds.length})`,
+    source: RUN_SOURCE,
+  });
+  for (const d of run.skippedDetails || []) skipped.push({ key: null, name: d.name, reason: d.reason });
+  return { dryRun: false, queued: run.queued, runId: run.runId, run, plan, skipped, campaignId: finalCampaignId };
 }
 
 /**
@@ -232,4 +392,7 @@ async function startCalls({ studentIds, campaignId, user, dryRun }) {
   return { dryRun: false, queued: run.queued, runId: run.runId, run, plan, skipped, campaignId: finalCampaignId };
 }
 
-module.exports = { evaluate, decorateStudents, startCalls, getDncPhones, RUN_SOURCE };
+module.exports = {
+  evaluate, decorateStudents, startCalls, startRecipientCalls, getDncPhones, upsertCallLead, upsertRecipientLead,
+  getRecipientCallState, getPrep365CampaignId, RUN_SOURCE,
+};

@@ -20,7 +20,11 @@ function start() {
   setInterval(() => {
     telnyxBilling.reconcileIfNeeded().catch(err =>
       logger.error('Telnyx reconcile tick failed', { msg: err.message }));
+    // Record the Telnyx account balance so the Billing page can show daily
+    // opening → added → spent → remaining.
+    if (process.env.TELNYX_API_KEY) require('../services/telnyxBalance').snapshot().catch(() => {});
   }, RECONCILE_INTERVAL_MS);
+  if (process.env.TELNYX_API_KEY) setTimeout(() => require('../services/telnyxBalance').snapshot().catch(() => {}), 20_000);
   logger.info('Billing Poller job started');
 }
 

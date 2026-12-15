@@ -300,6 +300,8 @@ async function boot() {
     billingPoller.start();
     transcriptionProcessor.start();
     prep365Poller.start();
+    // Prep365 automated calls: fail-closed (Test Mode + empty selection = no calls).
+    require('./services/prep365Automation').start();
     require('./services/bulkCallService').start(); // watchdog + resume interrupted bulk runs
 
     // One-time historical billing import — scans every existing call and
@@ -343,6 +345,7 @@ async function shutdown(signal) {
   tunnelMgr.stopTunnel();
   poller.stop();
   prep365Poller.stop();
+  require('./services/prep365Automation').stop();
   process.exit(0);
 }
 process.on('SIGTERM', () => shutdown('SIGTERM'));

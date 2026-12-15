@@ -115,6 +115,16 @@ router.delete('/telnyx/rates/:country', async (req, res) => {
   } catch (e) { handleErr(res, e, 'telnyx-rate-delete'); }
 });
 
+// ── Telnyx account funds (live balance + daily money flow) — admin only ─────
+router.get('/telnyx/account', async (req, res) => {
+  try {
+    if (!isAdmin(req)) return res.status(403).json({ error: 'Admin access required' });
+    res.json(await require('../services/telnyxBalance').account({
+      tzOffset: req.query.tzOffset, days: req.query.days,
+    }));
+  } catch (e) { handleErr(res, e, 'telnyx-account'); }
+});
+
 // ── Telnyx reconciliation (Detail Records → actual cost) ────────────────────
 router.get('/telnyx/reconcile/status', async (req, res) => {
   try { res.json(await telnyx.reconcileStatus()); }
