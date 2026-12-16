@@ -159,6 +159,97 @@ function childrenNeedingAttention(rec, enabled) {
   return (pool || []).filter(c => codesOf(c, enabled).length > 0);
 }
 
+// ── Progress tracking (engagement cycle) ────────────────────────────────────
+const planKey = p => String(p.planId || p.planName || '');
+const newer = (a, b) => Boolean(a) && (!b || Date.parse(a) > Date.parse(b));
+
+/**
+ * The individual things a student is behind on, e.g.
+ *   'R:INACTIVE', 'R:NO_RECENT_TESTS', 'MT:<plan>:<period>:<topic>', 'CP:<plan>'.
+ * Used to compare progress at the recheck with what triggered the call.
+ */
+function itemsOf(s, enabled = null) {
+  const items = [];
+  for (const c of codesOf(s, enabled)) {
+    if (c === 'MISSED_ASSIGNED_TOPICS') {
+      const topics = [];
+      for (const p of s.customPrep || []) {
+        for (const t of Array.isArray(p.missedTopics) ? p.missedTopics : []) {
+          const it = typeof t === 'string' ? { topic: t } : (t || {});
+          topics.push(`MT:${planKey(p)}:${it.periodIndex ?? ''}:${it.topic || ''}`);
+        }
+      }
+      items.push(...(topics.length ? topics : ['R:MISSED_ASSIGNED_TOPICS']));
+    } else if (c === 'CUSTOM_PREP_BEHIND') {
+      const plans = (s.customPrep || []).filter(p => p.percentComplete != null && p.expectedPercentByNow != null && p.percentComplete < p.expectedPercentByNow);
+      items.push(...(plans.length ? plans.map(p => 'CP:' + planKey(p)) : ['R:CUSTOM_PREP_BEHIND']));
+    } else {
+      items.push('R:' + c);
+    }
+  }
+  return [...new Set(items)].sort();
+}
+
+/** What the student had done when the episode started (to measure improvement later). */
+function progressBaseline(s) {
+  const plans = {};
+  for (const p of s.customPrep || []) plans[planKey(p)] = { completedTasks: p.completedTasks ?? null, tasksBehind: p.tasksBehind ?? null, percentComplete: p.percentComplete ?? null };
+  return { lastLoginAt: s.activity?.lastLoginAt || null, lastTestAt: s.tests?.lastTestAt || null, plans };
+}
+
+/**
+ * Items from `original` the student is STILL behind on. An item counts as
+ * improved when Prep365 no longer flags it, or the student logged in / took a
+ * test / completed Custom Prep tasks (and is less behind) since the baseline.
+ */
+function outstandingItems(original, s, enabled, baseline = {}) {
+  const current = new Set(itemsOf(s, enabled));
+  return (original || []).filter(it => {
+    if (!current.has(it)) return false;
+    if (it === 'R:INACTIVE' && newer(s.activity?.lastLoginAt, baseline.lastLoginAt)) return false;
+    if (it === 'R:NO_RECENT_TESTS' && newer(s.tests?.lastTestAt, baseline.lastTestAt)) return false;
+    if (it.startsWith('CP:')) {
+      const p = (s.customPrep || []).find(x => planKey(x) === it.slice(3));
+      const b = baseline.plans?.[it.slice(3)];
+      if (p && b && b.completedTasks != null && (p.completedTasks ?? 0) > b.completedTasks && (p.tasksBehind ?? Infinity) < (b.tasksBehind ?? Infinity)) return false;
+    }
+    return true;
+  });
+}
+
+/**
+ * Facts for a parent escalation call about one child: what is still incomplete,
+ * for how long, whether tests were attempted, whether Custom Prep is on track.
+ */
+function escalationFacts(s, { since = null, items = null } = {}, now = Date.now()) {
+  const a = studentAttention(s, now);
+  const sinceDays = since ? Math.max(1, Math.floor((now - Date.parse(since)) / DAY_MS)) : null;
+  const list = items || itemsOf(s);
+  const topics = list.filter(i => i.startsWith('MT:')).map(i => i.split(':').slice(3).join(':')).filter(Boolean);
+  const plan = a.customPrep.find(p => p.percentComplete !== null) || null;
+  return {
+    studentId: String(s.student?.id || ''),
+    studentName: s.student?.name || 'Student',
+    missedTopicCount: topics.length,
+    missedTopics: topics.slice(0, 5),
+    daysPending: Math.max(a.daysOverdue ?? 0, sinceDays ?? 0, a.daysInactive ?? 0) || null,
+    testsAttempted: since ? newer(s.tests?.lastTestAt, since) : (a.daysSinceLastTest != null && a.daysSinceLastTest <= 7),
+    daysSinceLastTest: a.daysSinceLastTest,
+    inactiveDays: list.includes('R:INACTIVE') ? a.daysInactive : null,
+    customPrep: plan ? {
+      planName: plan.planName, percentComplete: plan.percentComplete, expectedPercentByNow: plan.expectedPercentByNow,
+      onTrack: plan.expectedPercentByNow == null || plan.percentComplete >= plan.expectedPercentByNow,
+    } : null,
+    reasonCodes: [...new Set(list.map(i => i.startsWith('R:') ? i.slice(2) : i.startsWith('MT:') ? 'MISSED_ASSIGNED_TOPICS' : 'CUSTOM_PREP_BEHIND'))],
+  };
+}
+
+/** A verified IANA time zone from the Prep365 profile, if Prep365 ever sends one. */
+function profileTimeZone(rec) {
+  const s = rec?.type === 'student' ? rec.children?.[0]?.student : null;
+  return (s && (s.timeZone || s.timezone)) || null;
+}
+
 /** Safe JSON for the dashboard (no raw Prep365 objects, no Sets). */
 function toView(rec, now = Date.now()) {
   const kids = rec.children.map(c => ({
@@ -176,4 +267,7 @@ function toView(rec, now = Date.now()) {
   };
 }
 
-module.exports = { buildRecipients, childrenNeedingAttention, studentAttention, codesOf, studentOptedOut, toView };
+module.exports = {
+  buildRecipients, childrenNeedingAttention, studentAttention, codesOf, studentOptedOut, toView,
+  itemsOf, progressBaseline, outstandingItems, escalationFacts, profileTimeZone,
+};

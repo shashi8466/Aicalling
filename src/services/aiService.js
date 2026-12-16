@@ -580,6 +580,56 @@ ${transcript}`;
   }
 }
 
+// ─── Prep365 check-in call summary (structured, for the Prep365 dashboards) ──
+/**
+ * @returns {Promise<{summary, keyPoints:string[], response, agreedToComplete:boolean|null, issues:string[], followUpRequired:boolean}|null>}
+ */
+async function summarisePrep365Call(transcript, ctx = {}) {
+  const who = ctx.recipientType === 'parent'
+    ? `a PARENT (${ctx.recipientName || 'parent'}) about their child(ren): ${(ctx.students || []).join(', ') || 'unknown'}`
+    : `the STUDENT ${ctx.recipientName || ''}`;
+  const prompt = `This is a short Prep365 study check-in call. "Annie" / "AI" is the AI assistant; "Caller" is ${who}.
+Reasons for the call: ${(ctx.reasons || []).join('; ') || 'pending study activities'}.
+
+Return ONLY valid JSON with these keys:
+summary            — 2-3 plain sentences: what Annie raised and how the caller responded
+keyPoints          — array of up to 5 short strings (important points discussed)
+response           — one sentence: the caller's response in their own terms
+agreedToComplete   — true if the caller agreed to complete the pending activities, false if they declined, null if unclear
+issues             — array of difficulties/blockers the caller reported (empty if none). Start a technical problem
+                     with "Technical issue: ", and if the caller says the activity is already done add
+                     "Says already completed — verify in Prep365: <what they said>"
+followUpRequired   — true if a person should follow up (callback asked, technical issue, says already completed, upset caller)
+
+Use only what is in the transcript. Do not invent facts.
+
+Transcript:
+${String(transcript).slice(0, 8000)}`;
+  try {
+    let raw;
+    if (cfg.llm.provider === 'anthropic' && anthropic) {
+      const r = await anthropic.messages.create({ model: 'claude-haiku-4-5-20251001', max_tokens: 500, messages: [{ role: 'user', content: prompt }] });
+      raw = r.content[0].text;
+    } else {
+      const r = await openai.chat.completions.create({ model: 'gpt-4o-mini', max_tokens: 500, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: prompt }] });
+      raw = r.choices[0].message.content;
+    }
+    const j = JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0] || '{}');
+    const list = v => (Array.isArray(v) ? v.map(x => String(x)).filter(Boolean).slice(0, 8) : []);
+    return {
+      summary: String(j.summary || '').trim(),
+      keyPoints: list(j.keyPoints),
+      response: String(j.response || '').trim(),
+      agreedToComplete: typeof j.agreedToComplete === 'boolean' ? j.agreedToComplete : null,
+      issues: list(j.issues),
+      followUpRequired: Boolean(j.followUpRequired),
+    };
+  } catch (err) {
+    logger.warn('summarisePrep365Call error', { msg: err.message });
+    return null;
+  }
+}
+
 // ─── Follow-up call system prompt (Day 3 AI re-engagement) ───────────────────
 function buildFollowUpSystem(lead) {
   const studentFirst = lead.fullName.split(' ')[0];
@@ -732,4 +782,4 @@ ${transcript}`;
   }
 }
 
-module.exports = { chat, streamChat, buildSystem, extractQualification, summariseCall, buildFollowUpSystem, detectMeetingFromTranscript };
+module.exports = { chat, streamChat, buildSystem, extractQualification, summariseCall, summarisePrep365Call, buildFollowUpSystem, detectMeetingFromTranscript };

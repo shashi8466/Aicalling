@@ -1731,7 +1731,8 @@ router.post('/prep365/call-selected', handlePrep365CallStudents);
 /**
  * Prep365 automation (Test Mode / Production Mode) — see services/prep365Automation.js
  *   GET  /api/prep365/automation       status, settings, per-student automation state
- *   PUT  /api/prep365/automation       admin: { testMode?, selectedStudentIds?, waitMinutes?, dailyLimit?, enabledReasons? }
+ *   PUT  /api/prep365/automation       admin: { testMode?, audience?, selectedRecipients?, waitMinutes?, dailyLimit?,
+ *                                      retryMinutes?, recheckHours?, parentMaxCalls?, testFastTimers?, enabledReasons? }
  *   POST /api/prep365/automation/run   admin: run one automation pass now (same rules as the schedule)
  */
 const { requireAdmin: requireAdminRole } = require('../middleware/auth');
@@ -1793,6 +1794,34 @@ router.post('/prep365/automation/requests', prep365ServiceOrAdmin, async (req, r
 });
 router.get('/prep365/automation/results', prep365ServiceOrAdmin, async (req, res) => {
   try { res.json({ results: await require('../services/prep365Automation').getResults({ since: req.query.since || null, limit: req.query.limit }) }); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+/**
+ * GET /api/prep365/automation/call-history?studentId=…[&parentPhone=…|&parentId=…][&since=ISO]
+ *   Shared call history for ONE student: calls to the student and calls to their
+ *   parent about them (one record per call). With a parent, the parent must be a
+ *   verified linked parent of that student (403 otherwise).
+ */
+router.get('/prep365/automation/call-history', prep365ServiceOrAdmin, async (req, res) => {
+  try {
+    res.json(await require('../services/prep365Automation').getCallHistory({
+      studentId: req.query.studentId, parentPhone: req.query.parentPhone || null, parentId: req.query.parentId || null,
+      since: req.query.since || null, limit: req.query.limit,
+    }));
+  } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+/** GET /api/prep365/automation/calls/:id — one call record with transcript + summary (admin). */
+router.get('/prep365/automation/calls/:id', requireAdminRole, async (req, res) => {
+  try {
+    const call = await require('../services/prep365Automation').getCall(req.params.id);
+    if (!call) return res.status(404).json({ error: 'Call not found' });
+    res.json(call);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+/** POST /api/prep365/automation/sync/retry — re-send failed call records to Prep365 (admin). */
+router.post('/prep365/automation/sync/retry', requireAdminRole, async (req, res) => {
+  try { res.json({ ok: true, requeued: await require('../services/prep365Automation').retrySync(req.body?.ids || null) }); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
 

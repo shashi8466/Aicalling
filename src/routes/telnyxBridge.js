@@ -348,6 +348,8 @@ async function handleRecordingSaved(callControlId, recUrl) {
       attempt.recordingUrl = recUrl;
       await lead.save();
     }
+    // Prep365 call records (automated + manual): attach the recording and re-sync.
+    if (lead.qualification?.prep365Automation) require('../services/prep365Automation').onRecording(callControlId, recUrl).catch(() => {});
     const outreachId = lead.qualification?.prep365OutreachId || attempt?.prep365OutreachId;
     if (outreachId && (lead.source === 'Prep365' || lead.qualification?.prep365OutreachId)) {
       await prep365Svc.reportCallResult({

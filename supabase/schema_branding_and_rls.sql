@@ -15,7 +15,7 @@ CREATE INDEX IF NOT EXISTS idx_leads_counselor_id ON leads(counselor_id);
 CREATE TABLE IF NOT EXISTS app_branding (
   id TEXT PRIMARY KEY DEFAULT 'global',
   logo_url TEXT NOT NULL DEFAULT '/assets/hg_logo1.png',
-  app_title TEXT NOT NULL DEFAULT 'Prep365 AI Calling',
+  app_title TEXT NOT NULL DEFAULT 'Prep365 Calling',
   is_custom BOOLEAN NOT NULL DEFAULT FALSE,
   updated_at TIMESTAMPTZ DEFAULT NOW(),
   updated_by UUID REFERENCES profiles(id) ON DELETE SET NULL
@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS app_branding (
 
 -- Insert default row if empty
 INSERT INTO app_branding (id, logo_url, app_title, is_custom, updated_at)
-VALUES ('global', '/assets/hg_logo1.png', 'Prep365 AI Calling', FALSE, NOW())
+VALUES ('global', '/assets/hg_logo1.png', 'Prep365 Calling', FALSE, NOW())
 ON CONFLICT (id) DO NOTHING;
 
 -- 3. Row Level Security for Branding

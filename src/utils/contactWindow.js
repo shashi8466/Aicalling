@@ -78,22 +78,73 @@ function zonesFor(phone) {
   return [tz || 'America/New_York'];
 }
 
+// India: 8 AM – before 10 PM IST (stricter of the two rules we were given, so both are met).
+const END_HOUR_BY_ZONE = { 'Asia/Kolkata': 22, 'Asia/Calcutta': 22 };
+const endHour = zone => END_HOUR_BY_ZONE[zone] ?? END_HOUR;
+
 function inWindowAt(zone, when) {
   const h = moment(when).tz(zone).hour();
-  return h >= START_HOUR && h < END_HOUR;
+  return h >= START_HOUR && h < endHour(zone);
+}
+
+/** 'US' (+1), 'IN' (+91) or null — automated calls are only placed to these. */
+function countryOf(phone) {
+  const raw = String(phone || '').trim();
+  const digits = raw.replace(/\D/g, '');
+  if ((digits.length === 11 && digits.startsWith('1')) || (digits.length === 10 && !raw.startsWith('+'))) return 'US';
+  if (digits.length === 12 && digits.startsWith('91')) return 'IN';
+  return null;
 }
 
 /**
- * { ok, zones, localTimes } — ok when it is 8 AM – before 11 PM locally.
- * `timeZone` (IANA, e.g. from a Prep365 request) wins over the phone's area code.
+ * { ok, zones, localTimes, country, supported, nextOpenAt } — ok when it is
+ * 8 AM – before 11 PM (US, the recipient's own zone, DST-aware) or 8 AM – before
+ * 10 PM IST (India) for the recipient. `timeZone` (IANA, from a verified Prep365
+ * profile or request) wins over the phone's area code when it matches the country.
+ * Numbers outside the US and India are not supported (ok=false).
  */
 function checkContactWindow(phone, when = new Date(), timeZone = null) {
-  const zones = timeZone && moment.tz.zone(String(timeZone)) ? [String(timeZone)] : zonesFor(phone);
+  const country = countryOf(phone);
+  let zones = zonesFor(phone);
+  if (timeZone && moment.tz.zone(String(timeZone))) {
+    const tz = String(timeZone);
+    const tzIsIndia = /^Asia\/(Kolkata|Calcutta)$/.test(tz);
+    if ((country === 'IN' && tzIsIndia) || (country === 'US' && /^(America|Pacific)\//.test(tz))) zones = [tz];
+  }
+  if (country === 'IN') zones = ['Asia/Kolkata'];
+  const supported = country === 'US' || country === 'IN';
   return {
-    ok: zones.every(z => inWindowAt(z, when)),
+    ok: supported && zones.every(z => inWindowAt(z, when)),
     zones,
+    country,
+    supported,
     localTimes: zones.map(z => `${moment(when).tz(z).format('h:mm A')} ${moment(when).tz(z).format('z')}`),
+    nextOpenAt: supported ? nextOpen(zones, when) : null,
   };
 }
 
-module.exports = { checkContactWindow, zonesFor, START_HOUR, END_HOUR };
+/** Earliest moment (≥ when) inside the window in every zone, on a 15-minute grid. */
+function nextOpen(zones, when = new Date()) {
+  let t = moment(when);
+  for (let i = 0; i < 4 * 48; i++) {
+    if (zones.every(z => inWindowAt(z, t))) return t.toDate();
+    t = t.clone().add(15, 'minutes').startOf('minute');
+    t.minutes(Math.floor(t.minutes() / 15) * 15);
+  }
+  return null;
+}
+
+/** Recipient's local calendar date (YYYY-MM-DD) — the day the attempt limits count in. */
+function localDay(phone, when = new Date(), timeZone = null) {
+  const zone = checkContactWindow(phone, when, timeZone).zones[0] || 'America/New_York';
+  return moment(when).tz(zone).format('YYYY-MM-DD');
+}
+
+/** 8:00 AM on the recipient's next local calendar day. */
+function nextLocalMorning(phone, when = new Date(), timeZone = null) {
+  const zones = checkContactWindow(phone, when, timeZone).zones;
+  const base = moment(when).tz(zones[0] || 'America/New_York').add(1, 'day').startOf('day').hour(START_HOUR);
+  return nextOpen(zones, base.toDate()) || base.toDate();
+}
+
+module.exports = { checkContactWindow, zonesFor, countryOf, localDay, nextLocalMorning, nextOpen, START_HOUR, END_HOUR };

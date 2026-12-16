@@ -18,7 +18,7 @@ const ENVFILE = path.join(__dirname, '.env');
 
 async function main() {
   console.log('\n╔══════════════════════════════════════════════════╗');
-  console.log('║   Test Prep Pundits — AI Admissions Agent        ║');
+  console.log('║   Prep365 Calling                                ║');
   console.log('╚══════════════════════════════════════════════════╝\n');
 
   // 1. Open localtunnel
@@ -42,7 +42,7 @@ async function main() {
   console.log('✅ BASE_URL updated in .env\n');
 
   // 3. Start the main server
-  console.log('🚀 Starting AI Admissions Agent…\n');
+  console.log('🚀 Starting Prep365 Calling…\n');
   const server = spawn('node', ['src/index.js'], {
     stdio: 'inherit',
     env: { ...process.env, BASE_URL: publicUrl },

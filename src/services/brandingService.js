@@ -17,7 +17,7 @@ const BRANDING_FILE = path.join(DATA_DIR, 'branding.json');
 const DEFAULT_LOGO = '/assets/hg_logo1.png';
 const DEFAULT_BRANDING = {
   logoUrl: DEFAULT_LOGO,
-  appTitle: 'Prep365 AI Calling',
+  appTitle: 'Prep365 Calling',
   isCustom: false,
   updatedAt: null,
   updatedBy: null

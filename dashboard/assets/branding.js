@@ -10,7 +10,7 @@
 (function () {
   const CACHE_KEY = 'app_branding';
   const DEFAULT_LOGO = '/assets/hg_logo1.png';
-  const DEFAULT_TITLE = 'Prep365 AI Calling';
+  const DEFAULT_TITLE = 'Prep365 Calling';
 
   function readCache() {
     try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || null; } catch (_) { return null; }

@@ -60,7 +60,7 @@ class EmailService {
     let companyName = 'Test Prep Pundits';
     let logoPath = 'logos/logo1.png';
     let website = 'https://testpreppundits.com';
-    let companyDesc = 'AI Admissions Agent · Your Path to Academic Excellence';
+    let companyDesc = 'Prep365 Calling · Your Path to Academic Excellence';
 
     if (lead || overrideType) {
       try {
@@ -1570,7 +1570,7 @@ ${this._meetingDetailsBox(t)}
           <h2 style="color:#ef4444;">Test Prep Pundits Notification</h2>
           <p>${content}</p>
           <hr style="border:none;border-top:1px solid #ddd;margin:20px 0;">
-          <p style="font-size:12px;color:#888;">This is an automated message sent from your AI Admissions Agent Platform.</p>
+          <p style="font-size:12px;color:#888;">This is an automated message sent from your Prep365 Calling Platform.</p>
         </div>
       `
     });

@@ -332,8 +332,8 @@ async function dial(job) {
     if (idx >= 0) Object.assign(attempts[idx], { status: 'failed', error: err.message, endTime: new Date().toISOString() });
     await supabase.from('leads').update({ status: 'failed', call_attempts: attempts }).eq('id', job.leadId);
     broadcast('lead-updated', { leadId: job.leadId });
-    // Automated call that never rang: record it and let the automation retry later.
-    if (run.meta.source === 'prep365-automation') {
+    // Prep365 call that never rang: record it (automation retries it later).
+    if (PREP365_SOURCES.has(run.meta.source)) {
       require('./prep365Automation').onDialFailed(lead, err.message).catch(() => {});
     }
     return finish(job, 'failed', `provider-rejected:${err.message}`);

@@ -860,7 +860,7 @@ const newSidebarHtml = `
           </svg>
         </div>
         <div class="brand-text">
-          <div class="title">Prep365 AI Calling</div>
+          <div class="title">Prep365 Calling</div>
           <div class="sub">Admin &amp; Counselor</div>
         </div>
       </div>

@@ -1,5 +1,5 @@
 /**
- * Aiprep365 – AI Admissions Agent
+ * Prep365 Calling
  * Entry point — auto-starts localtunnel so Twilio webhooks always work.
  *
  * Pipeline:
@@ -322,7 +322,7 @@ async function boot() {
     const activeUrl = tunnelUrl || cfg.server.baseUrl;
     const webhookUrl = `${activeUrl}/webhook/call/start`;
 
-    console.log('\n\x1b[1m\x1b[32m  🚀 Aiprep365 — AI Admissions Agent is READY!\x1b[0m');
+    console.log('\n\x1b[1m\x1b[32m  🚀 Prep365 Calling is READY!\x1b[0m');
     console.log('  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
     console.log(`  \x1b[1m➜\x1b[0m  \x1b[1mLocal URL:\x1b[0m     \x1b[36m${localUrl}\x1b[0m`);
     if (tunnelUrl) {

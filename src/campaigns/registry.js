@@ -74,6 +74,37 @@ function prep365MultiChildSummary(lead) {
   }).join('. ');
 }
 
+/**
+ * Parent escalation (the student was already reminded and has not caught up):
+ * "Rahul has missed 4 assigned topics, such as Linear Equations and Ratios, and
+ *  hasn't attempted a practice test in 12 days, over the past 9 days".
+ * Only children currently escalated are included. Returns null when not an escalation.
+ */
+function prep365EscalationParts(lead) {
+  const q = lead?.qualification || {};
+  if (q.prep365RecipientType !== 'parent' || !q.prep365Escalation) return null;
+  const kids = (Array.isArray(q.prep365Children) ? q.prep365Children : []).filter(c => c.escalation);
+  if (!kids.length) return null;
+  return kids.map(c => {
+    const e = c.escalation;
+    const name = speakName(String(c.name || 'your child').split(' ')[0]);
+    const bits = [];
+    if (e.missedTopicCount) bits.push(`has missed ${e.missedTopicCount} assigned topic${e.missedTopicCount === 1 ? '' : 's'}${e.missedTopics?.length ? `, such as ${joinAnd(e.missedTopics.slice(0, 2))},` : ''}`);
+    if (e.inactiveDays) bits.push(`hasn't logged in to Prep365 for ${e.inactiveDays} days`);
+    if (e.testsAttempted === false) bits.push(e.daysSinceLastTest ? `hasn't attempted a practice test in ${e.daysSinceLastTest} days` : `hasn't attempted the assigned tests`);
+    if (e.customPrep && e.customPrep.onTrack === false && e.customPrep.percentComplete != null && e.customPrep.expectedPercentByNow != null) {
+      bits.push(`is behind on the Custom Prep schedule, ${Math.round(e.customPrep.percentComplete)}% done when about ${Math.round(e.customPrep.expectedPercentByNow)}% was expected`);
+    }
+    return {
+      name,
+      text: `${name} ${joinAnd(bits.length ? bits : ['still has some pending activities'])}`.replace(/,\s*$/, '') + (e.daysPending ? `, pending for about ${e.daysPending} days` : ''),
+      missedTopics: e.missedTopics?.length ? joinAnd(e.missedTopics.slice(0, 3)) : (e.missedTopicCount ? `${e.missedTopicCount} assigned topics` : 'some assigned topics'),
+      daysPending: e.daysPending || '',
+      pendingTests: e.testsAttempted === false ? 'the assigned practice tests' : (e.customPrep && e.customPrep.onTrack === false ? 'the Custom Prep activities on schedule' : 'all of the assigned activities'),
+    };
+  });
+}
+
 function getPrep365PendingPoints(lead, isParent = false) {
   if (isParent && prep365ChildList(lead)) return `I noticed that ${prep365MultiChildSummary(lead)}.`;
   const points = lead.qualification?.prep365TalkingPoints || lead.notes || '';
@@ -103,6 +134,161 @@ function getPrep365PendingPoints(lead, isParent = false) {
   return `I noticed ${items.join(', and ')}.`;
 }
 
+// ── Student engagement scripts (one per reason) ─────────────────────────────
+// The student hears the script for their MAIN reason, filled only with facts
+// from their latest synced Prep365 data. A sentence whose fact is missing is
+// dropped instead of guessed (never claim what Prep365 did not report).
+const BRAND = 'Test Prep Pundits';
+const STUDENT_SCRIPT_ORDER = [
+  'MISSED_ASSIGNED_TOPICS',        // → 1 Missed daily topics / 2 Missed weekly topics
+  'DAILY_TEST_NOT_ATTEMPTED',      // → 3 (needs Prep365 to send this code + testName)
+  'WEEKLY_TEST_NOT_ATTEMPTED',     // → 4 (needs Prep365 to send this code + testName)
+  'MISSED_ASSIGNMENT',             // → 5 (needs Prep365 to send this code + assignmentName)
+  'CUSTOM_PREP_BEHIND',            // → 6 Custom Prep incomplete (plan ended) / 7 behind schedule
+  'DECLINING_PERFORMANCE',         // → 10 Low test performance
+  'INACTIVE',                      // → 8 Inactive on Prep365
+  'NO_RECENT_TESTS',               // → 9 No recent test attempts
+];
+
+function spokenDate(iso, lead) {
+  const d = new Date(iso);
+  if (!iso || isNaN(d)) return '';
+  let tz = 'America/New_York';
+  try { tz = require('../utils/contactWindow').zonesFor(lead?.phone)?.[0] || tz; } catch { /* default zone */ }
+  try { return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: tz }); }
+  catch { return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }); }
+}
+const subjectsOf = topics => joinAnd([...new Set(topics.map(t => t.subject).filter(Boolean))]).replace(/\s*&\s*/g, ' and ');
+// Up to 3 names, or 2 when they are long (Custom Prep task titles can be whole sentences).
+const fewNames = names => joinAnd(names.join(', ').length > 110 ? names.slice(0, 2) : names.slice(0, 3));
+const pct = n => `${Math.round(Number(n))} percent`;
+
+/** Missed topics, most recent first, unique by name. */
+function recentMissed(plan) {
+  const seen = new Set();
+  return [...(plan?.missedTopics || [])]
+    .sort((a, b) => (b.periodIndex ?? 0) - (a.periodIndex ?? 0))
+    .filter(t => t?.topic && !seen.has(t.topic) && seen.add(t.topic));
+}
+
+function buildStudentScript(code, r, snap, lead) {
+  const plans = Array.isArray(snap.customPrep) ? snap.customPrep : [];
+  const act = snap.activity || {};
+  const tests = snap.tests || {};
+  switch (code) {
+    case 'MISSED_ASSIGNED_TOPICS': {
+      const plan = [...plans].sort((a, b) => (b.missedTopics?.length || 0) - (a.missedTopics?.length || 0))[0];
+      let topics = recentMissed(plan).slice(0, 3);
+      if (!topics.length) {   // fall back to the names Prep365 listed in the reason
+        const m = /including (.+)$/i.exec(r.detail || '');
+        topics = m ? m[1].split(/,\s*/).slice(0, 3).map(topic => ({ topic })) : [];
+      }
+      if (!topics.length) return null;
+      const names = fewNames(topics.map(t => t.topic));
+      const subj = subjectsOf(topics);
+      const forSubj = subj ? ` for ${subj}` : '';
+      if (plan?.scheduleType === 'weekly') {
+        return { key: 'missed_weekly_topics', title: 'Missed Weekly Topics', closing: 'Thank you!',
+          body: `I'm calling because some of your assigned weekly topics are still pending in Prep365. Your pending topics include ${names}${forSubj}. Please make sure you complete these topics before your weekly schedule ends. Staying consistent every week will help you build a strong foundation for your exams. Are you facing any difficulty completing your weekly topics?` };
+      }
+      return { key: 'missed_daily_topics', title: 'Missed Daily Topics', closing: 'Thank you, and keep up the good work!',
+        body: `I'm calling to remind you that you have some daily topics pending in your Prep365 learning schedule. You were assigned ${names}${forSubj}, but it looks like you haven't completed them yet. Please take some time today to complete these topics and stay on track with your preparation. Is there any difficulty accessing or completing these topics? I can help guide you.` };
+    }
+    case 'DAILY_TEST_NOT_ATTEMPTED': {
+      if (!r.testName) return null;
+      return { key: 'daily_test_not_attempted', title: 'Daily Test Not Attempted', closing: "We're here to help. Thank you!",
+        body: `I noticed that you haven't attempted your assigned daily test on Prep365 yet. Your ${r.testName}${r.subject ? ` for ${r.subject}` : ''} is still pending. Please log in to Prep365 and complete the test today. Daily practice is important for understanding your progress and identifying areas where you need improvement. Is there any reason you haven't been able to take the test?` };
+    }
+    case 'WEEKLY_TEST_NOT_ATTEMPTED': {
+      if (!r.testName) return null;
+      return { key: 'weekly_test_not_attempted', title: 'Weekly Test Not Attempted', closing: 'Thank you!',
+        body: `I'm calling to remind you that your assigned weekly test on Prep365 has not been attempted yet. Your pending test is ${r.testName}. Please complete it as soon as possible so that you can evaluate your understanding of this week's lessons. Regular weekly assessments will help you identify your strengths and improve your preparation. Do you need any assistance accessing the test?` };
+    }
+    case 'MISSED_ASSIGNMENT': {
+      if (!r.assignmentName) return null;
+      const due = r.deadline ? spokenDate(r.deadline, lead) : '';
+      return { key: 'missed_assignment', title: 'Missed Assignments / Homework', closing: 'Thank you, and all the best!',
+        body: `I'm calling to remind you that you have some assignments or homework pending in your Prep365 account. The pending assignment is ${r.assignmentName}${due ? `, with a deadline of ${due}` : ''}. Please log in and complete the assigned work ${due ? 'before the deadline' : 'as soon as possible'}. If you are having any difficulty understanding the assignment or accessing it, please let us know.` };
+    }
+    case 'CUSTOM_PREP_BEHIND': {
+      const plan = [...plans].sort((a, b) => (b.tasksBehind || 0) - (a.tasksBehind || 0))[0];
+      if (!plan) return null;
+      if (plan.pastEndDate) {
+        const missed = recentMissed(plan).slice(0, 3).map(t => t.topic);
+        const left = Math.max(0, (plan.totalTasks || 0) - (plan.completedTasks || 0));
+        const pending = missed.length ? fewNames(missed) : (left ? `${left} activities in your ${plan.planName || 'Custom Prep plan'}` : '');
+        return { key: 'custom_prep_incomplete', title: 'Custom Prep Incomplete', closing: 'Thank you!',
+          body: `I'm calling regarding your Custom Prep plan on Prep365. Some of your assigned preparation activities are still incomplete.${pending ? ` Your pending activities include ${pending}.` : ''} Please log in to Prep365 and complete these activities according to your assigned preparation plan. Following your Custom Prep schedule consistently is important for achieving your target score. Is anything preventing you from completing your assigned activities?` };
+      }
+      const count = plan.tasksBehind || Math.max(0, (plan.totalTasks || 0) - (plan.completedTasks || 0));
+      const facts = [];
+      if (count) facts.push(`You have ${count} ${count === 1 ? 'activity' : 'activities'} pending`);
+      if (plan.percentComplete != null) facts.push(`your current progress is ${pct(plan.percentComplete)}`);
+      let end = '';
+      const start = Date.parse(plan.startedAt);
+      if (!isNaN(start) && plan.totalPeriods > 0) {
+        end = spokenDate(new Date(start + plan.totalPeriods * (plan.scheduleType === 'weekly' ? 7 : 1) * 86400000).toISOString(), lead);
+      }
+      return { key: 'custom_prep_behind', title: 'Custom Prep Behind Schedule', closing: "We're here to support you. Thank you!",
+        body: `I noticed that your Custom Prep schedule is currently behind the planned timeline.${facts.length ? ` ${facts.join(', and ')}.` : ''}${end ? ` Your target completion date is ${end}.` : ''} Please review your pending activities and try to get back on schedule. If the current schedule is difficult to follow, let us know so that your preparation plan can be reviewed.` };
+    }
+    case 'DECLINING_PERFORMANCE': {
+      let line = '';
+      const latest = [...(tests.recent || [])].sort((a, b) => Date.parse(b.takenAt || 0) - Date.parse(a.takenAt || 0))[0];
+      const avg = /is\s+([\d.]+)%[^\d]+([\d.]+)%/i.exec(r.detail || '');
+      if (r.targetScore != null && latest?.scorePercent != null) line = `Your recent score was ${pct(latest.scorePercent)}, while your target is ${pct(r.targetScore)}.`;
+      else if (avg) line = `Your recent test average is ${pct(avg[1])}, down from ${pct(avg[2])}.`;
+      else if (latest?.scorePercent != null) line = `Your most recent score was ${pct(latest.scorePercent)}.`;
+      const weak = Array.isArray(r.weakTopics) && r.weakTopics.length ? joinAnd(r.weakTopics.slice(0, 3)) : 'the questions you missed on your recent tests';
+      return { key: 'low_test_performance', title: 'Low Test Performance', closing: 'Thank you, and keep working towards your goal!',
+        body: `I'm calling to check in about your recent test performance on Prep365.${line ? ` ${line}` : ''} Don't worry. This is an opportunity to identify the topics that need more attention. We recommend reviewing ${weak} and completing the related practice questions. Consistent practice can help you improve your performance. Would you like any assistance with your preparation?` };
+    }
+    case 'INACTIVE': {
+      const last = act.lastLoginAt ? spokenDate(act.lastLoginAt, lead) : '';
+      const when = last ? ` Your last recorded activity was on ${last}.` : (act.daysInactive ? ` Your last recorded activity was about ${act.daysInactive} days ago.` : '');
+      return { key: 'inactive', title: 'Student Inactive on Prep365', closing: 'Please let us know how we can help. Thank you!',
+        body: `We noticed that you haven't been active on your Prep365 learning platform recently. We wanted to check whether everything is going well with your preparation.${when} Regular practice and consistent preparation are important for reaching your target score. Is there any reason you haven't been using Prep365 recently? Are you facing any technical issues or finding it difficult to follow your study schedule?` };
+    }
+    case 'NO_RECENT_TESTS': {
+      const days = act.daysSinceLastTest || (/(\d+)\s*days?/i.exec(r.detail || '') || [])[1];
+      return { key: 'no_recent_tests', title: 'No Recent Test Attempts', closing: 'Thank you!',
+        body: `I noticed that you haven't attempted any tests on Prep365 ${days ? `during the last ${days} days` : 'recently'}. Taking regular practice tests is important for understanding your preparation level and improving your exam performance. Please visit Prep365 and attempt your next assigned test. If you need help finding the right test or accessing your assessments, let us know.` };
+    }
+    default: return null;
+  }
+}
+
+/**
+ * The engagement script for a STUDENT call: { key, title, opener, body, closing,
+ * question, otherReasons }. Null for parent calls (they keep their own script).
+ */
+function prep365StudentScript(lead) {
+  const q = lead?.qualification || {};
+  if (q.prep365RecipientType === 'parent') return null;
+  const reasons = Array.isArray(q.prep365Reasons) ? q.prep365Reasons : [];
+  const byCode = Object.fromEntries(reasons.map(r => [r.code || r, typeof r === 'object' ? r : { code: r }]));
+  const snap = q.prep365Snapshot || {};
+  const first = speakName((q.prep365StudentName || lead.fullName || 'there').split(' ')[0]);
+  let picked = null;
+  for (const code of STUDENT_SCRIPT_ORDER) {
+    if (!byCode[code]) continue;
+    picked = buildStudentScript(code, byCode[code], snap, lead);
+    if (picked) { picked.code = code; break; }
+  }
+  if (!picked) {
+    picked = { key: 'general', code: null, title: 'Study check-in', closing: 'Thank you!',
+      body: `I'm calling for a quick check-in on your Prep365 learning schedule. ${getPrep365PendingPoints(lead, false)} Please log in to Prep365 today to continue your preparation. Is anything making it difficult to study right now?` };
+  }
+  const questions = picked.body.match(/[^.!?]*\?/g);
+  return {
+    ...picked,
+    opener: `Hello! This is Annie, your AI assistant from ${BRAND}. Am I speaking with ${first}?`,
+    turn0: `Thank you, ${first}! ${picked.body}`,
+    question: questions ? questions[questions.length - 1].trim() : '',
+    otherReasons: reasons.filter(r => (r.code || r) !== picked.code).map(r => r.label || r.code || r),
+  };
+}
+
 // ── Campaign definitions ────────────────────────────────────────────────────
 const CAMPAIGNS = {
   'prep365-retention': {
@@ -115,39 +301,53 @@ const CAMPAIGNS = {
       const studentFirst = prep365ChildFirstNames(lead) || (lead.qualification?.prep365StudentName || lead.fullName || 'there').split(' ')[0];
       const parentName = lead.parentName || lead.fullName || 'there';
       if (isParent) {
-        return `Hi, this is Annie from Prep365. Am I speaking with ${parentName}, parent of ${studentFirst}?`;
+        return `Hello! This is Annie, your AI assistant from ${BRAND}. Am I speaking with ${parentName}, parent of ${studentFirst}?`;
       }
-      return `Hi, this is Annie from Prep365. Am I speaking with ${studentFirst}?`;
+      return prep365StudentScript(lead).opener;
     },
     turn0Line: (lead) => {
       const isParent = lead.qualification?.prep365RecipientType === 'parent';
       const studentFirst = prep365ChildFirstNames(lead) || (lead.qualification?.prep365StudentName || lead.fullName || 'there').split(' ')[0];
       const pendingText = getPrep365PendingPoints(lead, isParent);
+      const esc = isParent ? prep365EscalationParts(lead) : null;
+      if (esc) {
+        return `Thank you. I'm calling regarding ${studentFirst}. We previously sent a reminder about the pending activities in ${studentFirst}'s Prep365 account, but we noticed that some activities are still incomplete. ${esc.map(e => e.text).join('. ')}. We wanted to bring this to your attention and request your support in helping ${studentFirst} stay on track with their preparation. Is there any difficulty we can help with?`;
+      }
       if (isParent) {
         return `Great! I'm calling for a quick check-in on ${studentFirst}'s SAT prep. ${pendingText} We want to help ${studentFirst} stay on track — could you encourage them to log in to Prep365 today to complete a topic or test? Also, is anything blocking their study right now?`;
       }
-      return `Great! I'm calling for a quick check-in on your SAT prep. ${pendingText} We want to help you stay on track — could you log in to Prep365 today to complete a topic or test? Also, is anything blocking your study right now?`;
+      return prep365StudentScript(lead).turn0;
     },
     systemContext: (lead) => {
       const points = lead.qualification?.prep365TalkingPoints || lead.notes || '';
       const isParent = lead.qualification?.prep365RecipientType === 'parent';
       const kids = prep365ChildFirstNames(lead) || speakName(lead.qualification?.prep365StudentName || '');
+      const esc = isParent ? prep365EscalationParts(lead) : null;
       const who = isParent
         ? `You are speaking with a PARENT: ${lead.fullName}. Their child(ren) on this call: ${kids}.
-Only discuss these children and only their pending Prep365 work below. Never mention any other student.`
+Only discuss these children and only their pending Prep365 work below. Never mention any other student.${esc ? `
+This is a FOLLOW-UP: the student was already reminded and the activities are still incomplete. Outstanding now:
+${esc.map(e => '- ' + e.text).join('\n')}
+Ask for the parent's support, listen for any difficulty, and note whether they will help the student complete the work.` : ''}`
         : `Student Name: ${lead.fullName}`;
+      const script = isParent ? null : prep365StudentScript(lead);
       return `━━━ CAMPAIGN: PREP365 STUDY PLAN CHECK-IN ━━━
-You are Annie from Prep365.
-NEVER mention Test Prep Pundits. Prep365 is an independent learning platform.
-${who}
+You are Annie, an AI assistant from ${BRAND}. Prep365 is the student's learning platform.
+${who}${script ? `
+Script for this call (${script.title}) — already delivered after the student confirmed: "${script.body}"
+Sign-off to use: "${script.closing}"${script.otherReasons.length ? `
+Other items Prep365 flagged (mention only if relevant): ${script.otherReasons.join('; ')}` : ''}` : ''}
 Context & Talking Points:
 ${prep365ChildList(lead) ? prep365MultiChildSummary(lead) + '.' : points}
 
-INSTRUCTIONS:
-- This is an existing student check-in, NOT an admissions sales pitch.
-- NEVER offer admissions consultations, demo tests, or sales packages.
-- Target under 60 seconds total. Keep answers under 2 sentences.
-- Be encouraging, polite, and warmly sign off with a goodbye.`;
+RULES:
+- Address the caller by name. Speak naturally and politely; never blame, threaten or embarrass.
+- Only state facts given above from the latest Prep365 data. Never claim an activity is incomplete beyond that.
+- If they say the activity is already completed, acknowledge it and say it will be noted for verification.
+- If they report a technical issue, acknowledge it and say it is recorded for the support team to follow up.
+- Help only with information supported by the Prep365 data above.
+- This is an existing student check-in, NOT a sales call. NEVER book or offer consultations, demo tests or packages.
+- Keep answers under 2 sentences. When the conversation is complete, thank them, say goodbye and end the call.`;
     }
   },
 
@@ -695,6 +895,12 @@ function fillPlaceholders(text, lead = {}, vars = {}) {
     pendingSummary: lead.qualification ? getPrep365PendingPoints(lead, isParent) : '',
     ...prep365Facts(lead),
   };
+  // Parent escalation placeholders: {student_name} {missed_topics} {days_pending} {pending_tests_or_assignments}
+  const esc = prep365EscalationParts(lead);
+  values.student_name = studentName;
+  values.missed_topics = esc ? joinAnd(esc.map(e => e.missedTopics)) : (values.missedTopics ? `${values.missedTopics} assigned topics` : 'some assigned topics');
+  values.days_pending = esc ? (Math.max(...esc.map(e => Number(e.daysPending) || 0)) || '') : (values.daysInactive || '');
+  values.pending_tests_or_assignments = esc ? joinAnd([...new Set(esc.map(e => e.pendingTests))]) : 'the assigned activities';
   return String(text || '').replace(/\{(\w+)\}/g, (m, k) => (k in values ? values[k] : m));
 }
 
@@ -746,7 +952,7 @@ function applyScriptOverride(base, script, name) {
     if (message) parts.push(`Main message (deliver/delivered after the caller confirms): "${fillPlaceholders(message, lead, vars)}"`);
     parts.push(CALL_TYPE_RULES[callType]);
     if (instructions) parts.push('ADDITIONAL INSTRUCTIONS FROM ADMIN:\n' + fillPlaceholders(instructions, lead, vars));
-    if (base.isPrep365) parts.push('NEVER mention Test Prep Pundits. You are calling from Prep365.');
+    if (base.isPrep365) parts.push(`You are Annie, an AI assistant from ${BRAND}. Prep365 is the student's learning platform.`);
     return parts.join('\n\n');
   };
   return out;
@@ -796,4 +1002,4 @@ function defaultTypes() {
   return Object.keys(CAMPAIGNS);
 }
 
-module.exports = { getCampaign, defaultTypes, fillPlaceholders, hasScriptOverride, prep365Facts, DEFAULT_TYPE, CAMPAIGNS, CALL_TYPES, PLACEHOLDERS, PREP365_PLACEHOLDERS };
+module.exports = { getCampaign, defaultTypes, fillPlaceholders, hasScriptOverride, prep365Facts, prep365StudentScript, DEFAULT_TYPE, CAMPAIGNS, CALL_TYPES, PLACEHOLDERS, PREP365_PLACEHOLDERS };

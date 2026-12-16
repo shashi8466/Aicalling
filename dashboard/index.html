@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Test Prep Pundits — Admin Dashboard</title>
+  <title>Prep365 Calling — Admin Dashboard</title>
   <link rel="icon" type="image/png" href="/favicon.png?v=2">
   <link rel="apple-touch-icon" href="/favicon.png?v=2">
 
@@ -4361,6 +4361,22 @@
     .p365-kid-name { font-weight: 700; color: #0F172A; }
     .p365-kid-facts { color: #475569; font-size: 12px; margin-top: 2px; }
     .p365-num { font-weight: 700; text-align: center; }
+    .p365-cycle { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; margin-top: 14px; }
+    .p365-cycle-step { flex: 1 1 120px; min-width: 120px; padding: 8px 10px; border-radius: 10px; border: 1px solid #E2E8F0; background: #fff; position: relative; }
+    .p365-cycle-step b { display: block; font-size: 18px; color: #0F172A; }
+    .p365-cycle-step span { font-size: 11.5px; color: #475569; line-height: 1.3; display: block; }
+    .p365-cycle-step small { font-size: 10.5px; color: #94A3B8; display: block; margin-top: 2px; }
+    .p365-cycle-arrow { align-self: center; color: #94A3B8; font-size: 14px; }
+    .p365-follow { margin-top: 12px; border: 1px solid #E2E8F0; border-radius: 10px; padding: 8px 12px; background: #FAFAFF; }
+    .p365-follow summary { cursor: pointer; font-weight: 600; font-size: 13px; color: #334155; }
+    .p365-follow-grid { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin-top: 10px; }
+    .p365-follow-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 600; color: #334155; }
+    .p365-follow-grid label span { font-weight: 400; }
+    .p365-follow-grid input[type=number] { width: 72px; height: 30px; border: 1px solid #CBD5E1; border-radius: 6px; padding: 2px 6px; }
+    .p365-follow-grid small { font-weight: 400; color: #94A3B8; font-size: 11px; }
+    .p365-sync { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+    .p365-sync.synced { background: #DCFCE7; color: #166534; } .p365-sync.pending { background: #FEF3C7; color: #92400E; }
+    .p365-sync.failed { background: #FEE2E2; color: #991B1B; } .p365-sync.skipped { background: #F1F5F9; color: #64748B; }
     .p365-hist-filters { display: flex; gap: 8px; flex-wrap: wrap; }
     .p365-hist-filters select, .p365-hist-filters input { height: 34px; padding: 2px 8px; border-radius: 6px; border: 1px solid #CBD5E1; font-size: 13px; }
     .p365-hist-filters input[type="text"] { min-width: 200px; flex: 1; }
@@ -4547,7 +4563,7 @@
           <img id="appSidebarLogo" class="app-logo-img" src="/assets/hg_logo1.png" alt="Logo" />
         </div>
         <div class="brand-text">
-          <div class="title app-brand-title">Prep365 AI Calling</div>
+          <div class="title app-brand-title">Prep365 Calling</div>
           <div class="sub" id="sidebarRoleSub">Admin &amp; Counselor</div>
         </div>
       </div>
@@ -5617,14 +5633,27 @@
                   <label class="p365-aud-sel" title="Who Production Mode calls automatically">Production calls
                     <select id="p365AudienceSel" onchange="setPrep365AutoAudience(this.value)">
                       <option value="students">Students only</option>
+                      <option value="both">Students, then parent if no progress</option>
                       <option value="parents">Parents only</option>
-                      <option value="both">Students and parents</option>
                     </select>
                   </label>
                   <button type="button" class="btn btn-secondary btn-sm" id="p365AutoRunBtn" onclick="runPrep365AutomationNow()">▶ Run check now</button>
                 </div>
               </div>
+              <div class="p365-cycle" id="p365Cycle"></div>
               <div class="p365-auto-stats" id="p365AutoStats"></div>
+              <details class="p365-follow admin-only-auto" id="p365FollowSettings">
+                <summary>Follow-up settings</summary>
+                <div class="p365-follow-grid">
+                  <label>2nd student attempt after <span><input type="number" id="p365SetRetry" min="60" max="240" step="15"> min</span><small>after a missed call (60–240)</small></label>
+                  <label>Progress recheck after <span><input type="number" id="p365SetRecheck" min="24" max="96" step="12"> h</span><small>after the student / parent call (24–96)</small></label>
+                  <label>Parent calls per escalation <span><input type="number" id="p365SetParentMax" min="1" max="10"></span><small>then “needs counselor”</small></label>
+                  <label class="p365-fast" title="Test Mode only — retry after 3 min, recheck after 5 min, parent retry after 5 min">
+                    <span><input type="checkbox" id="p365SetFast"> Fast timers (Test Mode only)</span><small>3 min retry · 5 min recheck — to test the whole cycle quickly</small></label>
+                  <button type="button" class="btn btn-primary btn-sm" onclick="savePrep365FollowSettings()">Save</button>
+                </div>
+                <div style="font-size:11.5px;color:#64748B;margin-top:6px">Fixed rules: students max <b>2 attempts per local day</b> · parents <b>1 per local day</b> · calls only <b>8 AM – before 11 PM</b> US local time (DST-aware) and <b>8 AM – before 10 PM IST</b> for India.</div>
+              </details>
               <div class="p365-auto-actions admin-only-auto" id="p365AutoActions">
                 <button type="button" class="btn btn-primary btn-sm" id="p365AddTestBtn" onclick="addCheckedToPrep365TestList()">＋ Add checked to Test list (0)</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="p365RemoveTestBtn" onclick="removeCheckedFromPrep365TestList()">− Remove checked from Test list</button>
@@ -5811,9 +5840,14 @@
             <!-- Automated call history (Test + Production) -->
             <div class="card" style="padding:0;overflow:hidden;margin-top:16px" id="p365HistCard">
               <div style="padding:14px 16px;border-bottom:1px solid #E5E7EB">
-                <div style="font-weight:700;color:#0F172A;margin-bottom:10px">Automated call history <span style="font-weight:400;color:#64748B;font-size:12px">(last 30 days · Telnyx status is the source of truth)</span></div>
+                <div style="font-weight:700;color:#0F172A;margin-bottom:10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                  <span>Prep365 call history <span style="font-weight:400;color:#64748B;font-size:12px">(last 30 days · automated + manual · Telnyx status is the source of truth · every call is synced to Prep365)</span></span>
+                  <button type="button" class="btn btn-secondary btn-sm admin-only-auto" id="p365SyncRetryBtn" style="display:none" onclick="retryPrep365Sync()">⟳ Retry failed Prep365 sync</button>
+                </div>
                 <div class="p365-hist-filters">
-                  <select id="p365HMode" onchange="renderPrep365History()"><option value="">Test &amp; Production</option><option value="test">Test Mode</option><option value="production">Production</option></select>
+                  <select id="p365HMode" onchange="renderPrep365History()"><option value="">All modes</option><option value="test">Test Mode</option><option value="production">Production</option><option value="manual">Manual</option></select>
+                  <select id="p365HStage" onchange="renderPrep365History()"><option value="">All steps</option><option value="student_first">Student — 1st attempt</option><option value="student_second">Student — 2nd attempt</option><option value="parent_escalation">Parent escalation</option><option value="parent_followup">Parent follow-up</option><option value="manual">Manual</option></select>
+                  <select id="p365HSync" onchange="renderPrep365History()"><option value="">Any Prep365 sync</option><option value="synced">Synced</option><option value="pending">Sync pending</option><option value="failed">Sync failed</option></select>
                   <select id="p365HType" onchange="renderPrep365History()"><option value="">Students &amp; Parents</option><option value="student">Students</option><option value="parent">Parents</option></select>
                   <select id="p365HReason" onchange="renderPrep365History()"><option value="">All reasons</option><option value="MISSED_ASSIGNED_TOPICS">Missed topics</option><option value="NO_RECENT_TESTS">No recent tests</option><option value="CUSTOM_PREP_BEHIND">Custom Prep behind</option><option value="INACTIVE">Inactive</option><option value="DECLINING_PERFORMANCE">Declining scores</option></select>
                   <select id="p365HCampaign" onchange="renderPrep365History()"><option value="">All campaigns</option></select>
@@ -5824,9 +5858,20 @@
               </div>
               <div style="overflow-x:auto">
                 <table class="p365-hist-table">
-                  <thead><tr><th>Queued</th><th>Mode</th><th>Recipient</th><th>About</th><th>Reasons</th><th>Status</th><th>Duration</th><th>Cost</th><th>Recording</th><th>Telnyx / event</th><th>Notes</th></tr></thead>
-                  <tbody id="p365HistBody"><tr><td colspan="11" style="text-align:center;color:var(--muted);padding:24px">No automated calls yet.</td></tr></tbody>
+                  <thead><tr><th>Queued</th><th>Mode</th><th>Step</th><th>Recipient</th><th>About</th><th>Reasons</th><th>Status</th><th>AI summary</th><th>Next follow-up</th><th>Prep365</th><th>Duration</th><th>Cost</th><th>Recording</th><th></th></tr></thead>
+                  <tbody id="p365HistBody"><tr><td colspan="14" style="text-align:center;color:var(--muted);padding:24px">No calls yet.</td></tr></tbody>
                 </table>
+              </div>
+            </div>
+
+            <!-- One call: transcript, AI summary, follow-up, Prep365 sync -->
+            <div id="p365CallModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:9999;align-items:center;justify-content:center" onclick="if(event.target===this)this.style.display='none'">
+              <div style="background:#fff;border-radius:14px;max-width:720px;width:92%;max-height:86vh;overflow:auto;padding:22px;box-shadow:0 20px 25px -5px rgba(0,0,0,.15)">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                  <h3 style="margin:0;font-size:17px;color:#0F172A">Call details</h3>
+                  <button type="button" style="background:none;border:none;font-size:20px;cursor:pointer;color:#64748B" onclick="document.getElementById('p365CallModal').style.display='none'">✕</button>
+                </div>
+                <div id="p365CallModalBody" style="font-size:13.5px;color:#334155;line-height:1.55">Loading…</div>
               </div>
             </div>
           </div>
@@ -6370,7 +6415,7 @@
 
                         <div class="form-row" style="margin-bottom:20px;">
                           <label style="font-size:13px;font-weight:600;color:#0F172A;">Application Title</label>
-                          <input type="text" id="brandingAppTitleInput" placeholder="e.g. Prep365 AI Calling" style="max-width:400px;font-size:14px;padding:10px 14px;border:1px solid #CBD5E1;border-radius:8px;" />
+                          <input type="text" id="brandingAppTitleInput" placeholder="e.g. Prep365 Calling" style="max-width:400px;font-size:14px;padding:10px 14px;border:1px solid #CBD5E1;border-radius:8px;" />
                           <div style="font-size:11px;color:var(--muted);margin-top:4px;">Appears on the sidebar header, login screen, and page tabs.</div>
                         </div>
 
@@ -7346,7 +7391,7 @@
         if (window.getAppBranding) {
           const b = window.getAppBranding();
           document.querySelectorAll('.app-brand-title').forEach(el => {
-            el.textContent = b.appTitle || 'Prep365 AI Calling';
+            el.textContent = b.appTitle || 'Prep365 Calling';
           });
         }
 
@@ -8593,12 +8638,21 @@
       dial_failed:  ['Call not placed', 'chip-rose'],
       queued:       ['Queued', 'chip-blue'],
       called:       ['Called', 'chip-green'],
-      cooldown:     ['24h limit', 'chip-slate'],
+      cooldown:     ['Daily limit', 'chip-slate'],
       blocked:      ['Not callable', 'chip-rose'],
       not_selected: ['Not selected', 'chip-slate'],
       resolved:     ['Caught up', 'chip-green'],
       cancelled:    ['Cancelled', 'chip-slate'],
+      retry_scheduled: ['Retry scheduled', 'chip-amber'],
+      monitoring:   ['Monitoring', 'chip-blue'],
+      escalated:    ['Parent escalation', 'chip-purple'],
+      escalation_due: ['Escalation due', 'chip-purple'],
+      needs_counselor: ['Needs counselor', 'chip-rose'],
+      due_next:     ['New round', 'chip-blue'],
+      idle:         ['No escalation', 'chip-slate'],
     };
+    const P365_STAGE_LABELS = { student_first: 'Student · 1st attempt', student_second: 'Student · 2nd attempt', parent_escalation: 'Parent escalation', parent_followup: 'Parent follow-up', manual: 'Manual call' };
+    const P365_FOLLOW_LABELS = { student_retry: '2nd attempt', progress_recheck: 'Progress recheck', parent_retry: 'Parent retry' };
     const P365_OUTCOME_LABELS = { queued: 'queued', completed: 'answered', no_answer: 'no answer', failed: 'failed', cancelled: 'cancelled' };
 
     let _p365SaveSeq = 0;   // bumped on every save: a status response that started earlier must not undo it
@@ -8676,8 +8730,10 @@
     function p365AutoCellFor(a) {
       if (!a) return '<span style="color:#94A3B8">—</span>';
       const [lbl, cls] = P365_AUTO_LABELS[a.status] || [a.status, 'chip-slate'];
-      const last = a.lastCall ? `<div style="font-size:11px;color:#64748B">Last auto call: ${P365_OUTCOME_LABELS[a.lastCall.outcome] || a.lastCall.outcome} · ${formatRelativeTime(a.lastCall.at)}</div>` : '';
-      return `<span class="badge ${cls}" title="${esc(a.detail || '')}">${lbl}</span><div style="font-size:11px;color:#64748B;max-width:220px">${esc(a.detail || '')}</div>${last}`;
+      const last = a.lastCall ? `<div style="font-size:11px;color:#64748B">Last call: ${P365_OUTCOME_LABELS[a.lastCall.outcome] || a.lastCall.outcome}${a.lastCall.stage ? ' (' + esc(P365_STAGE_LABELS[a.lastCall.stage] || a.lastCall.stage) + ')' : ''} · ${formatRelativeTime(a.lastCall.at)}</div>` : '';
+      const cyc = a.type === 'student' && a.stage && a.stage !== 'resolved'
+        ? `<div style="font-size:11px;color:#6D28D9">Attempts this round: ${a.roundAttempts || 0}/2${a.parentAttempts ? ` · parent calls: ${a.parentAttempts}` : ''}${a.recheckAt ? ` · recheck ${new Date(a.recheckAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}</div>` : '';
+      return `<span class="badge ${cls}" title="${esc(a.detail || '')}">${lbl}</span><div style="font-size:11px;color:#64748B;max-width:220px">${esc(a.detail || '')}</div>${cyc}${last}`;
     }
 
     function renderPrep365Automation() {
@@ -8707,9 +8763,9 @@
       const recS = _p365Recipients.students || [], recP = _p365Recipients.parents || [];
       const needS = recS.filter(needs), needP = recP.filter(needs);
       const inScope = rec => st.testMode ? selKeys.includes(rec.key)
-        : (st.audience === 'both' || (st.audience === 'parents' ? rec.type === 'parent' : rec.type === 'student'));
+        : (st.audience === 'parents' ? rec.type === 'parent' : rec.type === 'student');
       const eligible = [...needS, ...needP].filter(r => r.callable && inScope(r)).length;
-      const audTxt = { students: 'students', parents: 'parents', both: 'students and parents' }[st.audience] || 'students';
+      const audTxt = { students: 'students', parents: 'parents', both: 'students (then their parent if there is no progress)' }[st.audience] || 'students';
       document.getElementById('p365TestModeToggle').checked = st.testMode;
       const audSel = document.getElementById('p365AudienceSel');
       if (audSel) audSel.value = st.audience || 'students';
@@ -8719,14 +8775,31 @@
         pill.className = 'p365-mode-pill test';
         pill.textContent = 'TEST MODE';
         desc.innerHTML = sel
-          ? `Only the <strong>${selS} student(s) and ${selP} parent(s) on the Test list</strong> can receive automated AI calls. Everyone else is excluded. <strong>Someone added to the Test list is checked within a minute and called right away</strong> about their pending work (no 2-hour wait). Test calls do not use the daily production allowance.`
+          ? `Only the <strong>${selS} student(s) and ${selP} parent(s) on the Test list</strong> can receive automated AI calls. Everyone else is excluded. <strong>Someone added (or re-added) to the Test list is rechecked and called within about a minute</strong> if they still need attention. A parent is called after the student's follow-up only if the parent is on the Test list too; a parent on the list whose child is not is called directly. Test calls do not use the daily production allowance.${a.fastTimers ? ' <strong style="color:#B45309">Fast timers ON</strong> (minutes instead of hours).' : ''}`
           : `<strong>The Test list is empty, so no automated calls will be made.</strong> Open <b>Students</b> or <b>Parents</b>, tick recipients and click “Add checked to Test list”.`;
       } else {
         pill.className = 'p365-mode-pill prod';
         pill.textContent = 'PRODUCTION';
         desc.innerHTML = `<strong>All ${audTxt} who need attention</strong> are called automatically, <strong>one after another</strong>, starting within about 2 minutes of switching Test Mode off — max <strong>${st.dailyLimit} calls per day</strong> (oldest waiting first; the rest carry over to the next day). New attention that appears later is rechecked after ${st.waitMinutes / 60} h (Prep365's SMS window) before calling.`;
       }
-      desc.innerHTML += ` Max one call per 24 h per person and per phone number · 8 AM–11 PM local time · opt-outs and Do-Not-Contact always respected. Parents are called only about children Prep365 links to them.`;
+      desc.innerHTML += ` <br>Cycle: student call → no answer? 2nd attempt after ${Math.round((st.retryMinutes || 150) / 6) / 10} h (max 2 per local day) → progress recheck after ${st.recheckHours || 48} h → improved = resolved; still behind = ${st.audience === 'students' && !st.testMode ? 'another student round' : 'call the linked parent (no answer → next day, max ' + (st.parentMaxCalls || 3) + ')'}. 8 AM–11 PM US local · 8 AM–10 PM IST · opt-outs and Do-Not-Contact always respected · parents only hear about children Prep365 links to them.`;
+
+      const cy = a.summary?.cycle || {}, at = a.summary?.attemptsToday || {}, sy = a.summary?.sync || {};
+      const step = (n, label, sub, color) => `<div class="p365-cycle-step"><b style="color:${color || '#0F172A'}">${n}</b><span>${label}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
+      const arrow = '<span class="p365-cycle-arrow">→</span>';
+      document.getElementById('p365Cycle').innerHTML = [
+        step(at.student_first || 0, 'Student 1st attempts', 'today'),
+        step(at.student_second || 0, 'Student 2nd attempts', `today · ${cy.retryScheduled || 0} scheduled`, '#B45309'),
+        step(cy.monitoring || 0, 'Monitoring progress', `${cy.rechecksNext24h || 0} recheck(s) in 24 h`, '#1D4ED8'),
+        step(cy.escalated || 0, 'Escalated to parent', `${(at.parent_escalation || 0) + (at.parent_followup || 0)} parent call(s) today · ${cy.parentFollowUps || 0} follow-up(s) pending${cy.waitingTestList ? ` · ${cy.waitingTestList} need parent on Test list` : ''}`, '#6D28D9'),
+        step(cy.resolved || 0, 'Resolved', 'improved / caught up', '#047857'),
+        step(cy.needsCounselor || 0, 'Needs counselor', 'automatic follow-up finished', '#B91C1C'),
+      ].join(arrow) + `<div class="p365-cycle-step" style="flex:0 1 190px"><b style="color:${sy.failed ? '#B91C1C' : '#047857'}">${sy.synced || 0}<span style="display:inline;font-size:12px;color:#64748B;font-weight:500"> synced</span></b><span>Prep365 call history</span><small>${sy.pending || 0} pending · ${sy.failed || 0} failed</small></div>`;
+      const retryBtn = document.getElementById('p365SyncRetryBtn');
+      if (retryBtn) retryBtn.style.display = isAdmin && sy.failed ? '' : 'none';
+      const setv = (id, val) => { const el = document.getElementById(id); if (el && document.activeElement !== el) { if (el.type === 'checkbox') el.checked = Boolean(val); else el.value = val; } };
+      setv('p365SetRetry', st.retryMinutes || 150); setv('p365SetRecheck', st.recheckHours || 48);
+      setv('p365SetParentMax', st.parentMaxCalls || 3); setv('p365SetFast', st.testFastTimers);
 
       const s = a.summary || {};
       const secs = v => v === null || v === undefined ? '—' : (v >= 90 ? Math.round(v / 60) + ' min' : v + ' s');
@@ -8759,7 +8832,7 @@
       const lr = a.lastRun;
       const runTxt = lr ? (lr.ok
         ? `Last check ${formatRelativeTime(lr.finishedAt)}: ${lr.called || 0} call(s) queued${lr.dryRun ? ' (dry run — none dialed)' : ''}, ${lr.counts?.waiting || 0} waiting, ${lr.counts?.carriedOver || 0} carried over.`
-        : `Last check ${formatRelativeTime(lr.finishedAt)} did not run: ${esc(lr.reason || '')}`) : 'Checks run every 2 minutes.';
+        : `Last check ${formatRelativeTime(lr.finishedAt)} did not run: ${esc(lr.reason || '')}`) : 'Checks run every minute.';
       const ch = (a.audit || [])[0];
       const chTxt = ch ? ` · Last change: ${esc({ test_mode_on: 'Test Mode turned ON', test_mode_off: 'Test Mode turned OFF (production)', settings_updated: 'Test list / settings updated' }[ch.action] || ch.action)} by ${esc(ch.by || 'unknown')} ${formatRelativeTime(ch.at)}` : '';
       meta.innerHTML = `${runTxt}${chTxt}<br><span style="color:#94A3B8">SMS reminders are sent by Prep365. Until Prep365 supports the Test list, SMS follows Prep365's own settings.</span>`;
@@ -8790,7 +8863,7 @@
     async function setPrep365AutoAudience(v) {
       const st = _p365Auto?.settings;
       if (!st || v === st.audience) return;
-      const label = { students: 'students only', parents: 'parents only', both: 'students and parents' }[v];
+      const label = { students: 'students only', parents: 'parents only', both: 'students, then the parent if there is no progress' }[v];
       if (!st.testMode && !confirm(`Production calls will go to ${label.toUpperCase()}.\n\nQueued automated calls to anyone outside this group are cancelled before they dial (calls in progress are not cut off).`)) {
         document.getElementById('p365AudienceSel').value = st.audience; return;
       }
@@ -8821,15 +8894,64 @@
       }
     }
 
+    async function savePrep365FollowSettings() {
+      const num = id => Number(document.getElementById(id)?.value);
+      await savePrep365Automation({
+        retryMinutes: num('p365SetRetry'), recheckHours: num('p365SetRecheck'), parentMaxCalls: num('p365SetParentMax'),
+        testFastTimers: Boolean(document.getElementById('p365SetFast')?.checked),
+      }, 'Follow-up settings saved');
+    }
+    async function retryPrep365Sync() {
+      try {
+        const r = await fetchJson('/api/prep365/automation/sync/retry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        toast(`${r.requeued || 0} call record(s) will be sent to Prep365 again`, 'success');
+        setTimeout(loadPrep365Automation, 4000);
+      } catch (e) { toast('❌ ' + e.message, 'error'); }
+    }
+    async function openPrep365Call(id) {
+      const modal = document.getElementById('p365CallModal');
+      const body = document.getElementById('p365CallModalBody');
+      modal.style.display = 'flex';
+      body.textContent = 'Loading…';
+      try {
+        const c = await api('/prep365/automation/calls/' + encodeURIComponent(id));
+        const row = (k, v) => v ? `<div style="display:flex;gap:10px;padding:4px 0;border-bottom:1px solid #F1F5F9"><div style="min-width:150px;color:#64748B">${k}</div><div style="flex:1">${v}</div></div>` : '';
+        const list = a => (a || []).length ? '<ul style="margin:0;padding-left:18px">' + a.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : '';
+        const kids = (c.discussed || []).map(d => `<div style="margin:2px 0"><b>${esc(d.studentName)}</b>: ${[
+          d.missedTopicCount ? `${d.missedTopicCount} missed topic(s)${d.missedTopics?.length ? ' — ' + esc(d.missedTopics.join(', ')) : ''}` : '',
+          d.daysPending ? `pending ~${d.daysPending} days` : '',
+          d.testsAttempted === false ? 'tests not attempted' : d.testsAttempted ? 'attempted a test' : '',
+          d.customPrep ? `Custom Prep ${Math.round(d.customPrep.percentComplete ?? 0)}%${d.customPrep.expectedPercentByNow != null ? ' of ' + Math.round(d.customPrep.expectedPercentByNow) + '% expected' : ''}` : '',
+        ].filter(Boolean).join(' · ') || '—'}</div>`).join('');
+        const syncTxt = { synced: `✅ Synced ${c.syncedAt ? new Date(c.syncedAt).toLocaleString() : ''}`, pending: '⏳ Waiting to send', failed: `❌ Failed after ${c.syncAttempts} tries`, skipped: 'Not sent' }[c.syncStatus] || '—';
+        body.innerHTML =
+          row('Recipient', `${esc(c.recipientName)} <span class="badge ${c.recipientType === 'parent' ? 'chip-purple' : 'chip-blue'}">${c.recipientType === 'parent' ? 'Parent' : 'Student'}</span>`) +
+          row('About', kids) +
+          row('Step', esc(c.stageLabel || '') + (c.mode ? ` · ${esc(c.mode)}` : '')) +
+          row('Called', `${c.calledAt ? new Date(c.calledAt).toLocaleString() : '—'}${c.timeZone ? ` <span style="color:#64748B">(${esc(c.timeZone)})</span>` : ''}`) +
+          row('Reason', esc(c.callingReason)) +
+          row('Outcome', `${esc(c.outcome)}${c.durationSeconds ? ` · ${c.durationSeconds}s` : ''}${c.failureReason ? ` · <span style="color:#B91C1C">${esc(c.failureReason)}</span>` : ''}`) +
+          row('AI summary', esc(c.summary)) +
+          row('Key points', list(c.keyPoints)) +
+          row('Response', esc(c.response)) +
+          row('Agreed to complete', c.agreedToComplete === true ? 'Yes' : c.agreedToComplete === false ? 'No' : '') +
+          row('Issues reported', list(c.issues)) +
+          row('Opted out', c.optOut ? '<b style="color:#B91C1C">Yes</b>' : '') +
+          row('Next follow-up', c.nextFollowUpAt ? `${esc(P365_FOLLOW_LABELS[c.followUpType] || c.followUpType || '')} · ${new Date(c.nextFollowUpAt).toLocaleString()}` : '') +
+          row('Recording', c.recordingUrl ? `<a href="${esc(c.recordingUrl)}" target="_blank" rel="noopener">▶ Play recording</a>` : '') +
+          row('Prep365 sync', `${syncTxt}${c.syncError ? `<div style="font-size:11.5px;color:#B91C1C">${esc(c.syncError)}</div>` : ''}`) +
+          (c.transcript ? `<div style="margin-top:10px;font-weight:600">Transcript</div><pre style="white-space:pre-wrap;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:10px;font-size:12.5px;max-height:260px;overflow:auto">${esc(c.transcript)}</pre>` : '');
+      } catch (e) { body.innerHTML = `<span style="color:#B91C1C">${esc(e.message)}</span>`; }
+    }
+
     async function setPrep365TestMode(on) {
       const st = _p365Auto?.settings;
       if (!st) return;
       if (!on) {
         const enabled = st.enabledReasons;
-        const pool = st.audience === 'both' ? [...(_p365Recipients.students || []), ...(_p365Recipients.parents || [])]
-          : (_p365Recipients[st.audience === 'parents' ? 'parents' : 'students'] || []);
+        const pool = _p365Recipients[st.audience === 'parents' ? 'parents' : 'students'] || [];
         const n = pool.filter(r => r.callable && r.children.some(c => !c.optedOut && c.reasons.some(x => enabled.includes(x.code)))).length;
-        const label = { students: 'students', parents: 'parents', both: 'students and parents' }[st.audience] || 'students';
+        const label = { students: 'students', parents: 'parents', both: 'students (parents only if a student has not improved after the follow-up)' }[st.audience] || 'students';
         if (!confirm(`Switch to PRODUCTION?\n\nAll ${n} callable ${label} who need attention will be called automatically, one after another, starting within about 2 minutes (max ${st.dailyLimit} per day, 8 AM–11 PM their local time; the rest carry over to the next day).\n\nThe Test list is kept, so you can switch back at any time.`)) {
           document.getElementById('p365TestModeToggle').checked = true;
           return;
@@ -8884,6 +9006,8 @@
       const nameOf = new Map(_prep365AllCheckins.map(s => [String(p365Id(s)), s.student?.name || 'Student']));
       const list = rows.filter(r =>
         (!v('p365HMode') || r.mode === v('p365HMode')) &&
+        (!v('p365HStage') || r.stage === v('p365HStage')) &&
+        (!v('p365HSync') || r.syncStatus === v('p365HSync')) &&
         (!v('p365HType') || r.recipientType === v('p365HType')) &&
         (!v('p365HReason') || (r.reasons || []).includes(v('p365HReason'))) &&
         (!v('p365HCampaign') || String(r.campaignId) === v('p365HCampaign')) &&
@@ -8891,25 +9015,33 @@
         (!v('p365HDate') || new Date(r.at).toLocaleDateString('en-CA') === v('p365HDate')) &&
         (!q || `${r.name || ''} ${r.phone || ''}`.toLowerCase().includes(q)));
       if (!list.length) {
-        body.innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:24px">${rows.length ? 'No calls match these filters.' : 'No automated calls yet.'}</td></tr>`;
+        body.innerHTML = `<tr><td colspan="14" style="text-align:center;color:var(--muted);padding:24px">${rows.length ? 'No calls match these filters.' : 'No calls yet.'}</td></tr>`;
         return;
       }
       const ST = { queued: ['Queued', 'chip-blue'], calling: ['Calling', 'chip-blue'], completed: ['Answered', 'chip-green'], no_answer: ['No answer', 'chip-amber'], failed: ['Failed', 'chip-rose'], cancelled: ['Canceled', 'chip-slate'] };
+      const MODE = { test: ['Test', 'chip-purple'], production: ['Production', 'chip-green'], manual: ['Manual', 'chip-slate'] };
+      const SYNC = { synced: 'Synced', pending: 'Pending', failed: 'Failed', skipped: 'Not sent' };
       body.innerHTML = list.slice(0, 200).map(r => {
-        const [lbl, cls] = ST[r.status] || [r.status, 'chip-slate'];
-        const about = (r.linkedStudentIds || []).map(id => esc(nameOf.get(String(id)) || 'Student')).join(', ');
+        const [lbl, cls] = r.answeredBy === 'voicemail' ? ['Voicemail', 'chip-amber'] : (ST[r.status] || [r.status, 'chip-slate']);
+        const [mLbl, mCls] = MODE[r.mode] || [r.mode, 'chip-slate'];
+        const about = (r.children && r.children.length ? r.children : (r.linkedStudentIds || []).map(id => nameOf.get(String(id)) || 'Student')).map(esc).join(', ');
+        const fu = r.nextFollowUpAt && !['cancelled'].includes(r.status)
+          ? `${esc(P365_FOLLOW_LABELS[r.followUpType] || r.followUpType || '')}<div style="font-size:11px;color:#64748B">${new Date(r.nextFollowUpAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</div>` : '—';
         return `<tr>
           <td style="white-space:nowrap">${new Date(r.at).toLocaleString()}<div style="font-size:11px;color:#64748B">${esc(r.timeZone || '')}</div></td>
-          <td><span class="badge ${r.mode === 'test' ? 'chip-purple' : 'chip-green'}">${r.mode === 'test' ? 'Test' : 'Production'}</span></td>
+          <td><span class="badge ${mCls}">${esc(mLbl)}</span></td>
+          <td style="font-size:12px;white-space:nowrap">${esc(P365_STAGE_LABELS[r.stage] || r.stage || '—')}</td>
           <td><div style="font-weight:600">${esc(r.name || '—')}</div><div style="font-size:11px;color:#64748B">${r.recipientType === 'parent' ? 'Parent' : 'Student'} · <code>${esc(r.phone || '')}</code></div></td>
           <td>${about || '—'}</td>
           <td>${(r.reasons || []).map(c => esc((P365_REASONS.find(x => x.code === c) || {}).label || c)).join('<br>') || '—'}</td>
-          <td><span class="badge ${cls}">${esc(lbl)}</span>${r.telnyxStatus && r.telnyxStatus !== r.status ? `<div style="font-size:11px;color:#64748B">${esc(r.telnyxStatus)}</div>` : ''}</td>
+          <td><span class="badge ${cls}">${esc(lbl)}</span>${r.failureReason ? `<div style="font-size:11px;color:#64748B;max-width:180px">${esc(r.failureReason)}</div>` : ''}</td>
+          <td style="font-size:12px;max-width:260px;color:#334155">${r.summary ? esc(r.summary.length > 140 ? r.summary.slice(0, 140) + '…' : r.summary) : '<span style="color:#94A3B8">—</span>'}</td>
+          <td style="font-size:12px">${fu}</td>
+          <td>${r.syncStatus ? `<span class="p365-sync ${esc(r.syncStatus)}" title="${esc(r.syncError || '')}">${SYNC[r.syncStatus] || esc(r.syncStatus)}</span>` : '—'}</td>
           <td>${r.durationSeconds ? r.durationSeconds + 's' : '—'}</td>
           <td>${r.cost != null ? '$' + Number(r.cost).toFixed(4) : '—'}</td>
           <td>${r.recordingUrl ? `<a href="${esc(r.recordingUrl)}" target="_blank" rel="noopener">▶ Play</a>` : '—'}</td>
-          <td style="font-size:11px"><code title="${esc(r.telnyxCallId || '')}">${esc((r.telnyxCallId || '—').slice(0, 14))}</code>${r.eventId ? `<div>event <code>${esc(r.eventId)}</code></div>` : ''}</td>
-          <td style="font-size:11px;color:#64748B;max-width:220px">${esc(r.failureReason || '')}</td>
+          <td><button type="button" class="bl-pill-btn" onclick="openPrep365Call('${esc(r.id)}')">Details</button></td>
         </tr>`;
       }).join('');
     }

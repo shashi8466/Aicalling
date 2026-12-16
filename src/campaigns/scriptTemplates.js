@@ -14,7 +14,8 @@ const PREP365_INSTRUCTIONS_BOOK =
   'If they are busy, suggest they log in today and complete one topic instead. Never push more than once.';
 
 function prep365Templates() {
-  const hi = 'Hi {firstName}, this is Annie from Prep365.';
+  const hi = 'Hi {firstName}, this is Annie, your AI assistant from Test Prep Pundits.';
+  const ask = 'Hello! This is Annie, your AI assistant from Test Prep Pundits. Am I speaking with {firstName}?';
   return [
     // ── Announcements: speak and hang up ─────────────────────────────────
     { id: 'p-ann-all', callType: 'announcement', title: 'Study reminder — all reasons (recommended)',
@@ -45,34 +46,34 @@ function prep365Templates() {
     // ── Information: identity check, message, answer questions ───────────
     { id: 'p-info-all', callType: 'information', title: 'Study check-in — all reasons (recommended)',
       description: 'Asks what is getting in the way and suggests a next step.',
-      opener: 'Hi, this is Annie from Prep365. Am I speaking with {firstName}?',
+      opener: ask,
       message: "Great! I'm calling for a quick check-in on your study plan. I noticed {reasons}. Is anything making it hard to study right now?",
       instructions: PREP365_INSTRUCTIONS_INFO },
     { id: 'p-info-inactive', callType: 'information', title: 'Inactive check-in',
       description: 'Asks why they have not logged in.',
-      opener: 'Hi, this is Annie from Prep365. Am I speaking with {firstName}?',
+      opener: ask,
       message: "Great! I noticed you haven't logged in to Prep365 for {daysInactive} days, and we want to make sure everything is okay. Is something getting in the way of your studying?",
       instructions: PREP365_INSTRUCTIONS_INFO },
     { id: 'p-info-tests', callType: 'information', title: 'Practice test check-in',
       description: 'Encourages taking a practice test.',
-      opener: 'Hi, this is Annie from Prep365. Am I speaking with {firstName}?',
+      opener: ask,
       message: "Great! It's been {daysSinceTest} days since your last practice test. Could you take one this week? Is there anything stopping you?",
       instructions: PREP365_INSTRUCTIONS_INFO },
     { id: 'p-info-parent', callType: 'information', title: 'Parent update',
       description: 'For parents — talks about their child by name.',
-      opener: 'Hi, this is Annie from Prep365. Am I speaking with {firstName}?',
+      opener: ask,
       message: "Thank you! I'm calling with a quick update on {studentName}'s SAT prep: {reasons}. Could you encourage {studentName} to log in to Prep365 today? Do you have any questions for me?",
       instructions: PREP365_INSTRUCTIONS_INFO },
 
     // ── Meeting booking ───────────────────────────────────────────────────
     { id: 'p-book-all', callType: 'booking', title: 'Book a coaching session — all reasons',
       description: 'Offers a free session with a Prep365 coach.',
-      opener: 'Hi, this is Annie from Prep365. Am I speaking with {firstName}?',
+      opener: ask,
       message: "Great! I noticed {reasons}. We'd love to help you get back on track. Would you like to book a free 15-minute session with a Prep365 coach?",
       instructions: PREP365_INSTRUCTIONS_BOOK },
     { id: 'p-book-declining', callType: 'booking', title: 'Book a score review',
       description: 'Best with the "Declining Test Performance" filter.',
-      opener: 'Hi, this is Annie from Prep365. Am I speaking with {firstName}?',
+      opener: ask,
       message: 'Great! Your recent test average dropped {scoreChange}. A coach can go through your last test with you and build a plan to bring it back up. Would you like to book a free 15-minute score review?',
       instructions: PREP365_INSTRUCTIONS_BOOK },
   ];

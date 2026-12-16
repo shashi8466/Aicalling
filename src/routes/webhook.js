@@ -408,8 +408,9 @@ router.post('/call/respond', async (req, res) => {
       // Prep365 check-in calls: repeat once on silence, then close politely and hang up (under 60s)
       if (isPrep365) {
         if (session.silenceCount === 1) {
+          const q = session.turnCount > 0 ? campaignReg.prep365StudentScript(lead)?.question : '';
           return res.send(twilioSvc.twimlRespond(
-            "I'm checking in on your Prep365 study plan. Could you log in today, and is anything blocking your study right now?",
+            q ? `Sorry, I didn't catch that. ${q}` : "I'm checking in on your Prep365 study plan. Could you log in today, and is anything blocking your study right now?",
             respondUrl(cfg.server.baseUrl, leadId)
           ));
         }
@@ -556,18 +557,42 @@ router.post('/call/respond', async (req, res) => {
         ));
       }
 
-      // 3. Blocker vs. Confirmation
+      // Student calls use the per-reason script's own sign-off.
+      const p365Script = campaignReg.prep365StudentScript(lead);
+      const signOff = p365Script ? `${p365Script.closing} Goodbye!` : 'Have a wonderful day, goodbye!';
+      const who = p365Script ? 'Student' : 'Caller';
+
+      // 3. Says it is already done → acknowledge and record for verification (never argue).
+      const saysDone = /\b(already (did|done|do|completed?|finished|took|taken|submitted|attempted)|i (did|finished|completed|took|submitted) (it|them|that|those|the test|my)|(it'?s|they'?re|its|it is|they are|everything is|all) (already )?(done|completed|finished))\b/i.test(lowSpeech);
+      // 4. Technical issue → record and flag for the support team.
+      const techIssue = /\b(technical|tech issue|log ?in (issue|problem)|can'?t log ?in|cannot log ?in|unable to log ?in|password|not loading|won'?t (load|open|work)|doesn'?t (load|open|work)|not working|not opening|error|glitch|bug|crash|website|app (is|isn'?t|keeps))\b/i.test(lowSpeech);
+      if (saysDone || techIssue) {
+        const closingLine = techIssue
+          ? `I'm sorry about that. I've recorded the technical issue, and our support team will follow up to help you. ${signOff}`
+          : `Thank you for letting me know. I'll note that you've completed it so our team can verify it in Prep365. ${signOff}`;
+        _finalisePrep365Call(lead, session, req.body.CallSid, {
+          summary: techIssue
+            ? `${who} reported a technical issue: "${speech}". Flagged for support follow-up.`
+            : `${who} says the activity is already completed: "${speech}". Needs verification in Prep365.`,
+          status: 'completed',
+          followUpRequested: true,
+          optOut: false
+        }).catch(() => {});
+        return res.send(twilioSvc.twimlHangup(closingLine));
+      }
+
+      // 5. Blocker vs. Confirmation
       const isBlocker = /\b(exam|test|school|sick|ill|busy|homework|hard|difficult|confused|stuck|cannot|can't|cant|problem|issue|time|no time)\b/i.test(lowSpeech);
 
-      let closingLine = "Awesome! Good luck with your study session today. Have a wonderful day, goodbye!";
-      let summaryText = `Student confirmed they will log in to Prep365 today (${speech}).`;
+      let closingLine = `Awesome! Good luck with your study session today. ${signOff}`;
+      let summaryText = `${who} confirmed they will log in to Prep365 today (${speech}).`;
 
       if (isBlocker) {
-        closingLine = "Thank you for letting me know. That makes complete sense. We will make a note of that. Try to log in whenever you get a break. Have a wonderful day, goodbye!";
-        summaryText = `Student reported a study blocker: "${speech}". Annie encouraged logging in when available.`;
+        closingLine = `Thank you for letting me know. That makes complete sense. We will make a note of that. Try to log in whenever you get a break. ${signOff}`;
+        summaryText = `${who} reported a study blocker: "${speech}". Annie encouraged logging in when available.`;
       } else if (/\b(no|nothing|none|nope|all good|no blocker|no blockers)\b/i.test(lowSpeech)) {
-        closingLine = "Glad to hear that! Please log in to Prep365 today to continue your prep. Have a wonderful day, goodbye!";
-        summaryText = `Student confirmed no study blockers and agreed to continue Prep365 study plan (${speech}).`;
+        closingLine = `Glad to hear that! Please log in to Prep365 today to continue your prep. ${signOff}`;
+        summaryText = `${who} confirmed no study blockers and agreed to continue Prep365 study plan (${speech}).`;
       }
 
       _finalisePrep365Call(lead, session, req.body.CallSid, {

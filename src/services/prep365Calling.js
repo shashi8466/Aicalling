@@ -241,6 +241,9 @@ async function upsertRecipientLead(rec, kids, campaignId, extraQual = {}) {
     if (!(same.snapshot.customPrep || []).length && (c.snapshot.customPrep || []).length) same.snapshot = c.snapshot;
     same.talkingPoints = same.talkingPoints || c.talkingPoints;
   }
+  // Parent escalation: per-child facts (what is still incomplete, for how long, tests, Custom Prep).
+  const escFacts = extraQual?.prep365Escalation?.children || [];
+  for (const c of children) c.escalation = escFacts.find(f => c.ids.includes(String(f.studentId))) || null;
   const first = children[0];
   const qual = {
     prep365RecipientType: 'parent',
@@ -315,11 +318,19 @@ async function startRecipientCalls({ recipientKeys, campaignId, user, dryRun }) 
   logger.info(`[Prep365] Manual recipient call by ${user || 'unknown'}: selected=${keys.length} toCall=${toCall.length} skipped=${skipped.length} dryRun=${Boolean(dryRun)}`);
   if (dryRun || !toCall.length) return { dryRun: Boolean(dryRun), queued: 0, plan, skipped, campaignId: finalCampaignId };
 
+  const automation = require('./prep365Automation');
   const leadIds = [];
+  const ledgerByLead = new Map();
   for (const { rec, kids } of toCall) {
     try {
-      const lead = await upsertRecipientLead(rec, kids, finalCampaignId);
-      leadIds.push(String(lead._id || lead.id));
+      // Every call gets a call-history record (synced to Prep365), manual ones too.
+      const ledgerId = await automation.recordManualCall({ rec, kids, campaignId: finalCampaignId, user }).catch(() => null);
+      const lead = await upsertRecipientLead(rec, kids, finalCampaignId, {
+        prep365Automation: ledgerId ? { mode: 'manual', ledgerId } : null, prep365Escalation: null,
+      });
+      const leadId = String(lead._id || lead.id);
+      leadIds.push(leadId);
+      if (ledgerId) { ledgerByLead.set(leadId, ledgerId); await automation.attachLead(ledgerId, leadId); }
     } catch (err) {
       skipped.push({ key: rec.key, name: rec.name, reason: 'Could not prepare call: ' + err.message });
     }
@@ -330,7 +341,10 @@ async function startRecipientCalls({ recipientKeys, campaignId, user, dryRun }) 
     label: `Prep365 ${toCall.every(t => t.rec.type === 'parent') ? 'Parents' : toCall.every(t => t.rec.type === 'student') ? 'Students' : 'Check-ins'} (${leadIds.length})`,
     source: RUN_SOURCE,
   });
-  for (const d of run.skippedDetails || []) skipped.push({ key: null, name: d.name, reason: d.reason });
+  for (const d of run.skippedDetails || []) {
+    skipped.push({ key: null, name: d.name, reason: d.reason });
+    if (d.leadId && ledgerByLead.has(String(d.leadId))) await automation.cancelManual(ledgerByLead.get(String(d.leadId)), d.reason || 'queue skipped');
+  }
   return { dryRun: false, queued: run.queued, runId: run.runId, run, plan, skipped, campaignId: finalCampaignId };
 }
 
@@ -370,11 +384,20 @@ async function startCalls({ studentIds, campaignId, user, dryRun }) {
     return { dryRun: Boolean(dryRun), queued: 0, plan, skipped, campaignId: finalCampaignId };
   }
 
+  const automation = require('./prep365Automation');
   const leadIds = [];
+  const ledgerByLead = new Map();
   for (const s of toCall) {
     try {
-      const lead = await upsertCallLead(s, s.callStatus.contact, finalCampaignId);
-      leadIds.push(String(lead._id || lead.id));
+      const c = s.callStatus.contact;
+      const rec = { key: c.type === 'student' ? 's:' + s.student.id : 'p:' + c.phone, type: c.type, id: null, name: c.name, phone: c.phone };
+      const ledgerId = await automation.recordManualCall({ rec, kids: [s], campaignId: finalCampaignId, user }).catch(() => null);
+      const lead = await upsertCallLead(s, c, finalCampaignId, {
+        prep365RecipientKey: rec.key, prep365Automation: ledgerId ? { mode: 'manual', ledgerId } : null, prep365Escalation: null,
+      });
+      const leadId = String(lead._id || lead.id);
+      leadIds.push(leadId);
+      if (ledgerId) { ledgerByLead.set(leadId, ledgerId); await automation.attachLead(ledgerId, leadId); }
     } catch (err) {
       skipped.push({ studentId: s.student.id, name: s.student.name, reason: 'Could not prepare call: ' + err.message });
     }
@@ -388,7 +411,10 @@ async function startCalls({ studentIds, campaignId, user, dryRun }) {
     label: `Prep365 Check-ins (${leadIds.length})`,
     source: RUN_SOURCE,
   });
-  for (const d of run.skippedDetails || []) skipped.push({ studentId: null, name: d.name, reason: d.reason });
+  for (const d of run.skippedDetails || []) {
+    skipped.push({ studentId: null, name: d.name, reason: d.reason });
+    if (d.leadId && ledgerByLead.has(String(d.leadId))) await automation.cancelManual(ledgerByLead.get(String(d.leadId)), d.reason || 'queue skipped');
+  }
   return { dryRun: false, queued: run.queued, runId: run.runId, run, plan, skipped, campaignId: finalCampaignId };
 }
 
