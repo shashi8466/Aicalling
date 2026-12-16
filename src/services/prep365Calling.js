@@ -326,7 +326,7 @@ async function startRecipientCalls({ recipientKeys, campaignId, user, dryRun }) 
       // Every call gets a call-history record (synced to Prep365), manual ones too.
       const ledgerId = await automation.recordManualCall({ rec, kids, campaignId: finalCampaignId, user }).catch(() => null);
       const lead = await upsertRecipientLead(rec, kids, finalCampaignId, {
-        prep365Automation: ledgerId ? { mode: 'manual', ledgerId } : null, prep365Escalation: null,
+        prep365Automation: ledgerId ? { mode: 'manual', ledgerId } : null, prep365Escalation: null, prep365Focus: null,
       });
       const leadId = String(lead._id || lead.id);
       leadIds.push(leadId);
@@ -393,7 +393,7 @@ async function startCalls({ studentIds, campaignId, user, dryRun }) {
       const rec = { key: c.type === 'student' ? 's:' + s.student.id : 'p:' + c.phone, type: c.type, id: null, name: c.name, phone: c.phone };
       const ledgerId = await automation.recordManualCall({ rec, kids: [s], campaignId: finalCampaignId, user }).catch(() => null);
       const lead = await upsertCallLead(s, c, finalCampaignId, {
-        prep365RecipientKey: rec.key, prep365Automation: ledgerId ? { mode: 'manual', ledgerId } : null, prep365Escalation: null,
+        prep365RecipientKey: rec.key, prep365Automation: ledgerId ? { mode: 'manual', ledgerId } : null, prep365Escalation: null, prep365Focus: null,
       });
       const leadId = String(lead._id || lead.id);
       leadIds.push(leadId);

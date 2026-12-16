@@ -1811,6 +1811,30 @@ router.get('/prep365/automation/call-history', prep365ServiceOrAdmin, async (req
     }));
   } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
 });
+/**
+ * GET /api/prep365/automation/selection
+ *   The admin's automation scope, for Prep365 to apply the same scope to its SMS
+ *   reminders: mode, selected attention categories, and the Test list student /
+ *   parent keys. Read-only.
+ */
+router.get('/prep365/automation/selection', prep365ServiceOrAdmin, async (req, res) => {
+  try {
+    const auto = require('../services/prep365Automation');
+    const s = await auto.getSettings();
+    if (!s) return res.status(503).json({ error: 'Automation is not set up' });
+    res.json({
+      mode: s.testMode ? 'test' : 'production',
+      audience: s.audience,
+      categories: s.enabledReasons.map(code => ({ code, label: auto.REASON_LABELS[code] || code })),
+      testList: s.testMode ? {
+        studentIds: s.selectedRecipients.filter(k => k.startsWith('s:')).map(k => k.slice(2)),
+        parentKeys: s.selectedRecipients.filter(k => k.startsWith('p:')),
+      } : null,
+      updatedAt: s.updatedAt,
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 /** GET /api/prep365/automation/calls/:id — one call record with transcript + summary (admin). */
 router.get('/prep365/automation/calls/:id', requireAdminRole, async (req, res) => {
   try {

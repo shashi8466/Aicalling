@@ -4367,6 +4367,13 @@
     .p365-cycle-step span { font-size: 11.5px; color: #475569; line-height: 1.3; display: block; }
     .p365-cycle-step small { font-size: 10.5px; color: #94A3B8; display: block; margin-top: 2px; }
     .p365-cycle-arrow { align-self: center; color: #94A3B8; font-size: 14px; }
+    .p365-cats { margin-top: 12px; border: 1px solid #C7D2FE; border-radius: 10px; padding: 10px 12px; background: #F8FAFF; }
+    .p365-cats-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: #334155; }
+    .p365-cats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 14px; margin-top: 8px; }
+    .p365-cats-grid label { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: #1E293B; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
+    .p365-cats-grid label:hover { background: #EEF2FF; }
+    .p365-cats-grid label small { margin-left: auto; color: #64748B; font-variant-numeric: tabular-nums; }
+    .p365-cats-grid label.none small { color: #CBD5E1; }
     .p365-follow { margin-top: 12px; border: 1px solid #E2E8F0; border-radius: 10px; padding: 8px 12px; background: #FAFAFF; }
     .p365-follow summary { cursor: pointer; font-weight: 600; font-size: 13px; color: #334155; }
     .p365-follow-grid { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin-top: 10px; }
@@ -5642,6 +5649,18 @@
               </div>
               <div class="p365-cycle" id="p365Cycle"></div>
               <div class="p365-auto-stats" id="p365AutoStats"></div>
+              <div class="p365-cats admin-only-auto" id="p365CatBox">
+                <div class="p365-cats-head">
+                  <b>Automation categories</b><span id="p365CatSummary" style="color:#64748B"></span>
+                  <span style="margin-left:auto;display:flex;gap:6px">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="setPrep365CatAll(true)">Select all</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="setPrep365CatAll(false)">Clear</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="p365CatSaveBtn" onclick="savePrep365Categories()">Save categories</button>
+                  </span>
+                </div>
+                <div class="p365-cats-grid" id="p365CatGrid"></div>
+                <div style="font-size:11.5px;color:#64748B;margin-top:6px">Only students matching at least one ticked category get automated calls, retries and rechecks (a student matching several is called once). A linked parent is called only if the student is still behind after the progress recheck, and hears only about the ticked activities. Each student is rechecked against the latest Prep365 data before every call. Nothing ticked = no automated calls. Numbers = students matching now.</div>
+              </div>
               <details class="p365-follow admin-only-auto" id="p365FollowSettings">
                 <summary>Follow-up settings</summary>
                 <div class="p365-follow-grid">
@@ -8759,7 +8778,8 @@
       const selS = selKeys.filter(k => k.startsWith('s:')).length, selP = selKeys.filter(k => k.startsWith('p:')).length;
       const sel = selKeys.length;
       const enabled = st.enabledReasons;
-      const needs = rec => rec.children.some(c => !c.optedOut && c.reasons.some(r => enabled.includes(r.code)));
+      const matches = c => (c.categories || c.reasons.map(r => r.code)).some(x => enabled.includes(x));
+      const needs = rec => rec.children.some(c => !c.optedOut && matches(c));
       const recS = _p365Recipients.students || [], recP = _p365Recipients.parents || [];
       const needS = recS.filter(needs), needP = recP.filter(needs);
       const inScope = rec => st.testMode ? selKeys.includes(rec.key)
@@ -8775,7 +8795,7 @@
         pill.className = 'p365-mode-pill test';
         pill.textContent = 'TEST MODE';
         desc.innerHTML = sel
-          ? `Only the <strong>${selS} student(s) and ${selP} parent(s) on the Test list</strong> can receive automated AI calls. Everyone else is excluded. <strong>Someone added (or re-added) to the Test list is rechecked and called within about a minute</strong> if they still need attention. A parent is called after the student's follow-up only if the parent is on the Test list too; a parent on the list whose child is not is called directly. Test calls do not use the daily production allowance.${a.fastTimers ? ' <strong style="color:#B45309">Fast timers ON</strong> (minutes instead of hours).' : ''}`
+          ? `Only the <strong>${selS} student(s) and ${selP} parent(s) on the Test list</strong> can receive automated AI calls. Everyone else is excluded. <strong>Someone added (or re-added) to the Test list is rechecked and called within about a minute</strong> if they still need attention. Only students matching the ticked categories are called. A parent is called only if their child is on the Test list, is still behind after the progress recheck, and the parent is on the Test list too (with audience “Parents only”, Test-list parents are called directly). Test calls do not use the daily production allowance.${a.fastTimers ? ' <strong style="color:#B45309">Fast timers ON</strong> (minutes instead of hours).' : ''}`
           : `<strong>The Test list is empty, so no automated calls will be made.</strong> Open <b>Students</b> or <b>Parents</b>, tick recipients and click “Add checked to Test list”.`;
       } else {
         pill.className = 'p365-mode-pill prod';
@@ -8800,6 +8820,8 @@
       const setv = (id, val) => { const el = document.getElementById(id); if (el && document.activeElement !== el) { if (el.type === 'checkbox') el.checked = Boolean(val); else el.value = val; } };
       setv('p365SetRetry', st.retryMinutes || 150); setv('p365SetRecheck', st.recheckHours || 48);
       setv('p365SetParentMax', st.parentMaxCalls || 3); setv('p365SetFast', st.testFastTimers);
+
+      renderPrep365Categories(a, recS);
 
       const s = a.summary || {};
       const secs = v => v === null || v === undefined ? '—' : (v >= 90 ? Math.round(v / 60) + ' min' : v + ' s');
@@ -8835,7 +8857,7 @@
         : `Last check ${formatRelativeTime(lr.finishedAt)} did not run: ${esc(lr.reason || '')}`) : 'Checks run every minute.';
       const ch = (a.audit || [])[0];
       const chTxt = ch ? ` · Last change: ${esc({ test_mode_on: 'Test Mode turned ON', test_mode_off: 'Test Mode turned OFF (production)', settings_updated: 'Test list / settings updated' }[ch.action] || ch.action)} by ${esc(ch.by || 'unknown')} ${formatRelativeTime(ch.at)}` : '';
-      meta.innerHTML = `${runTxt}${chTxt}<br><span style="color:#94A3B8">SMS reminders are sent by Prep365. Until Prep365 supports the Test list, SMS follows Prep365's own settings.</span>`;
+      meta.innerHTML = `${runTxt}${chTxt}<br><span style="color:#94A3B8">SMS reminders are sent by Prep365. Prep365 can read this selection (categories + Test list) from GET /api/prep365/automation/selection; until it does, SMS follows Prep365&rsquo;s own settings.</span>`;
       updatePrep365TestButtons();
     }
 
@@ -8894,6 +8916,47 @@
       }
     }
 
+    let _p365CatDraft = null;   // unsaved ticks (kept across status refreshes)
+    function renderPrep365Categories(a, recS) {
+      const grid = document.getElementById('p365CatGrid');
+      if (!grid) return;
+      const cats = a.categories || [];
+      const saved = a.settings.enabledReasons || [];
+      const sel = _p365CatDraft || saved;
+      const count = code => recS.filter(r => r.children.some(c => !c.optedOut && (c.categories || []).includes(code))).length;
+      grid.innerHTML = cats.map(c => {
+        const n = _p365Recipients.loading ? '…' : count(c.code);
+        return `<label class="${n === 0 ? 'none' : ''}" title="${n === 0 ? 'No synced student matches this right now' : ''}"><input type="checkbox" value="${c.code}" ${sel.includes(c.code) ? 'checked' : ''} onchange="onPrep365CatChange()"> ${esc(c.label)}<small>${n}</small></label>`;
+      }).join('');
+      const dirty = _p365CatDraft && JSON.stringify([..._p365CatDraft].sort()) !== JSON.stringify([...saved].sort());
+      document.getElementById('p365CatSummary').innerHTML = !saved.length
+        ? '<span style="color:#B91C1C;font-weight:600">· none ticked — no automated calls</span>'
+        : `· ${saved.length} of ${cats.length} active` + (dirty ? ' · <span style="color:#B45309;font-weight:600">unsaved changes</span>' : '');
+      const btn = document.getElementById('p365CatSaveBtn');
+      if (btn) btn.disabled = !dirty;
+    }
+    function onPrep365CatChange() {
+      _p365CatDraft = [...document.querySelectorAll('#p365CatGrid input:checked')].map(i => i.value);
+      if (_p365Auto && !_p365Auto.error) renderPrep365Categories(_p365Auto, _p365Recipients.students || []);
+    }
+    function setPrep365CatAll(on) {
+      document.querySelectorAll('#p365CatGrid input').forEach(i => { i.checked = on; });
+      onPrep365CatChange();
+    }
+    async function savePrep365Categories() {
+      const st = _p365Auto?.settings;
+      if (!st || !_p365CatDraft) return;
+      const labels = Object.fromEntries((_p365Auto.categories || []).map(c => [c.code, c.label]));
+      const list = _p365CatDraft.map(c => labels[c] || c).join(', ');
+      const msg = !_p365CatDraft.length
+        ? 'Untick every category?\n\nNo automated calls will be made until at least one category is ticked. Queued automated calls are cancelled before they dial.'
+        : `Automate only these categories?\n\n${list}\n\nStudents who do not match any of them are not called, and their queued automated calls are cancelled before they dial (calls in progress are not cut off).${st.testMode ? '' : '\n\nPRODUCTION is on: matching students will be called.'}`;
+      if (!confirm(msg)) return;
+      const draft = _p365CatDraft;
+      _p365CatDraft = null;
+      await savePrep365Automation({ enabledReasons: draft }, draft.length ? `Automation categories saved (${draft.length})` : 'All categories cleared — no automated calls');
+    }
+
     async function savePrep365FollowSettings() {
       const num = id => Number(document.getElementById(id)?.value);
       await savePrep365Automation({
@@ -8950,9 +9013,9 @@
       if (!on) {
         const enabled = st.enabledReasons;
         const pool = _p365Recipients[st.audience === 'parents' ? 'parents' : 'students'] || [];
-        const n = pool.filter(r => r.callable && r.children.some(c => !c.optedOut && c.reasons.some(x => enabled.includes(x.code)))).length;
+        const n = pool.filter(r => r.callable && r.children.some(c => !c.optedOut && (c.categories || c.reasons.map(x => x.code)).some(x => enabled.includes(x)))).length;
         const label = { students: 'students', parents: 'parents', both: 'students (parents only if a student has not improved after the follow-up)' }[st.audience] || 'students';
-        if (!confirm(`Switch to PRODUCTION?\n\nAll ${n} callable ${label} who need attention will be called automatically, one after another, starting within about 2 minutes (max ${st.dailyLimit} per day, 8 AM–11 PM their local time; the rest carry over to the next day).\n\nThe Test list is kept, so you can switch back at any time.`)) {
+        if (!confirm(`Switch to PRODUCTION?\n\nAll ${n} callable ${label} matching the ticked categories (${enabled.length} of 10) will be called automatically, one after another, starting within about 2 minutes (max ${st.dailyLimit} per day, 8 AM–11 PM their local time; the rest carry over to the next day).\n\nThe Test list is kept, so you can switch back at any time.`)) {
           document.getElementById('p365TestModeToggle').checked = true;
           return;
         }

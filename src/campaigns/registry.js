@@ -91,6 +91,7 @@ function prep365EscalationParts(lead) {
     const bits = [];
     if (e.missedTopicCount) bits.push(`has missed ${e.missedTopicCount} assigned topic${e.missedTopicCount === 1 ? '' : 's'}${e.missedTopics?.length ? `, such as ${joinAnd(e.missedTopics.slice(0, 2))},` : ''}`);
     if (e.inactiveDays) bits.push(`hasn't logged in to Prep365 for ${e.inactiveDays} days`);
+    if (e.decliningScores) bits.push('has had recent test scores drop');
     if (e.testsAttempted === false) bits.push(e.daysSinceLastTest ? `hasn't attempted a practice test in ${e.daysSinceLastTest} days` : `hasn't attempted the assigned tests`);
     if (e.customPrep && e.customPrep.onTrack === false && e.customPrep.percentComplete != null && e.customPrep.expectedPercentByNow != null) {
       bits.push(`is behind on the Custom Prep schedule, ${Math.round(e.customPrep.percentComplete)}% done when about ${Math.round(e.customPrep.expectedPercentByNow)}% was expected`);
@@ -150,6 +151,28 @@ const STUDENT_SCRIPT_ORDER = [
   'NO_RECENT_TESTS',               // → 9 No recent test attempts
 ];
 
+// Selected category → [Prep365 reason code, script variant], in priority order.
+const FOCUS_SCRIPT = {
+  MISSED_DAILY_TOPICS: ['MISSED_ASSIGNED_TOPICS', { schedule: 'daily' }],
+  MISSED_WEEKLY_TOPICS: ['MISSED_ASSIGNED_TOPICS', { schedule: 'weekly' }],
+  MISSED_ASSIGNED_TOPICS: ['MISSED_ASSIGNED_TOPICS', {}],
+  DAILY_TEST_NOT_ATTEMPTED: ['DAILY_TEST_NOT_ATTEMPTED', {}],
+  WEEKLY_TEST_NOT_ATTEMPTED: ['WEEKLY_TEST_NOT_ATTEMPTED', {}],
+  MISSED_ASSIGNMENT: ['MISSED_ASSIGNMENT', {}],
+  CUSTOM_PREP_INCOMPLETE: ['CUSTOM_PREP_BEHIND', { cp: 'incomplete' }],
+  CUSTOM_PREP_BEHIND_SCHEDULE: ['CUSTOM_PREP_BEHIND', { cp: 'behind' }],
+  DECLINING_PERFORMANCE: ['DECLINING_PERFORMANCE', {}],
+  INACTIVE: ['INACTIVE', {}],
+  NO_RECENT_TESTS: ['NO_RECENT_TESTS', {}],
+};
+const FOCUS_ORDER = Object.keys(FOCUS_SCRIPT);
+const FOCUS_LABELS = {
+  MISSED_DAILY_TOPICS: 'Missed daily topics', MISSED_WEEKLY_TOPICS: 'Missed weekly topics', MISSED_ASSIGNED_TOPICS: 'Missed assigned topics',
+  DAILY_TEST_NOT_ATTEMPTED: 'Daily test not attempted', WEEKLY_TEST_NOT_ATTEMPTED: 'Weekly test not attempted',
+  NO_RECENT_TESTS: 'No recent tests', CUSTOM_PREP_INCOMPLETE: 'Custom Prep incomplete', CUSTOM_PREP_BEHIND_SCHEDULE: 'Custom Prep behind schedule',
+  INACTIVE: 'Inactive on Prep365', DECLINING_PERFORMANCE: 'Declining test performance',
+};
+
 function spokenDate(iso, lead) {
   const d = new Date(iso);
   if (!iso || isNaN(d)) return '';
@@ -171,15 +194,17 @@ function recentMissed(plan) {
     .filter(t => t?.topic && !seen.has(t.topic) && seen.add(t.topic));
 }
 
-function buildStudentScript(code, r, snap, lead) {
+function buildStudentScript(code, r, snap, lead, opts = {}) {
   const plans = Array.isArray(snap.customPrep) ? snap.customPrep : [];
   const act = snap.activity || {};
   const tests = snap.tests || {};
   switch (code) {
     case 'MISSED_ASSIGNED_TOPICS': {
-      const plan = [...plans].sort((a, b) => (b.missedTopics?.length || 0) - (a.missedTopics?.length || 0))[0];
+      const pool = opts.schedule ? plans.filter(p => String(p.scheduleType || '').toLowerCase() === opts.schedule) : plans;
+      const plan = [...pool].sort((a, b) => (b.missedTopics?.length || 0) - (a.missedTopics?.length || 0))[0];
+      if (opts.schedule && !plan) return null;
       let topics = recentMissed(plan).slice(0, 3);
-      if (!topics.length) {   // fall back to the names Prep365 listed in the reason
+      if (!topics.length && !opts.schedule) {   // fall back to the names Prep365 listed in the reason
         const m = /including (.+)$/i.exec(r.detail || '');
         topics = m ? m[1].split(/,\s*/).slice(0, 3).map(topic => ({ topic })) : [];
       }
@@ -211,7 +236,8 @@ function buildStudentScript(code, r, snap, lead) {
         body: `I'm calling to remind you that you have some assignments or homework pending in your Prep365 account. The pending assignment is ${r.assignmentName}${due ? `, with a deadline of ${due}` : ''}. Please log in and complete the assigned work ${due ? 'before the deadline' : 'as soon as possible'}. If you are having any difficulty understanding the assignment or accessing it, please let us know.` };
     }
     case 'CUSTOM_PREP_BEHIND': {
-      const plan = [...plans].sort((a, b) => (b.tasksBehind || 0) - (a.tasksBehind || 0))[0];
+      const pool = opts.cp === 'incomplete' ? plans.filter(p => p.pastEndDate) : opts.cp === 'behind' ? plans.filter(p => !p.pastEndDate) : plans;
+      const plan = [...pool].sort((a, b) => (b.tasksBehind || 0) - (a.tasksBehind || 0))[0];
       if (!plan) return null;
       if (plan.pastEndDate) {
         const missed = recentMissed(plan).slice(0, 3).map(t => t.topic);
@@ -269,10 +295,17 @@ function prep365StudentScript(lead) {
   const byCode = Object.fromEntries(reasons.map(r => [r.code || r, typeof r === 'object' ? r : { code: r }]));
   const snap = q.prep365Snapshot || {};
   const first = speakName((q.prep365StudentName || lead.fullName || 'there').split(' ')[0]);
+  // Automated calls carry the admin-selected categories this student matches
+  // (prep365Focus): the script is chosen only from those, so Annie talks about
+  // exactly the selected activities. Manual calls (no focus) use every reason.
+  const focus = Array.isArray(q.prep365Focus) && q.prep365Focus.length ? q.prep365Focus : null;
   let picked = null;
-  for (const code of STUDENT_SCRIPT_ORDER) {
-    if (!byCode[code]) continue;
-    picked = buildStudentScript(code, byCode[code], snap, lead);
+  const order = focus ? FOCUS_ORDER.filter(c => focus.includes(c)) : STUDENT_SCRIPT_ORDER;
+  for (const code of order) {
+    const [raw, opts] = FOCUS_SCRIPT[code] || [code, {}];
+    const r = byCode[raw] || (focus ? { code: raw } : null);
+    if (!r) continue;
+    picked = buildStudentScript(raw, r, snap, lead, opts);
     if (picked) { picked.code = code; break; }
   }
   if (!picked) {
@@ -285,7 +318,9 @@ function prep365StudentScript(lead) {
     opener: `Hello! This is Annie, your AI assistant from ${BRAND}. Am I speaking with ${first}?`,
     turn0: `Thank you, ${first}! ${picked.body}`,
     question: questions ? questions[questions.length - 1].trim() : '',
-    otherReasons: reasons.filter(r => (r.code || r) !== picked.code).map(r => r.label || r.code || r),
+    otherReasons: focus
+      ? focus.filter(c => c !== picked.code).map(c => FOCUS_LABELS[c] || c)
+      : reasons.filter(r => (r.code || r) !== picked.code).map(r => r.label || r.code || r),
   };
 }
 
@@ -337,8 +372,8 @@ ${who}${script ? `
 Script for this call (${script.title}) — already delivered after the student confirmed: "${script.body}"
 Sign-off to use: "${script.closing}"${script.otherReasons.length ? `
 Other items Prep365 flagged (mention only if relevant): ${script.otherReasons.join('; ')}` : ''}` : ''}
-Context & Talking Points:
-${prep365ChildList(lead) ? prep365MultiChildSummary(lead) + '.' : points}
+${script ? '' : `Context & Talking Points:
+${prep365ChildList(lead) ? prep365MultiChildSummary(lead) + '.' : points}`}
 
 RULES:
 - Address the caller by name. Speak naturally and politely; never blame, threaten or embarrass.

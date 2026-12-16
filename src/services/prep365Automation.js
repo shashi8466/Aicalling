@@ -43,14 +43,10 @@ const CW = require('../utils/contactWindow');
 const moment = require('moment-timezone');
 
 const RUN_SOURCE = 'prep365-automation';
-const ALL_REASONS = ['INACTIVE', 'NO_RECENT_TESTS', 'MISSED_ASSIGNED_TOPICS', 'CUSTOM_PREP_BEHIND', 'DECLINING_PERFORMANCE'];
-const REASON_LABELS = {
-  INACTIVE: 'Inactive on Prep365',
-  NO_RECENT_TESTS: 'Tests not attempted',
-  MISSED_ASSIGNED_TOPICS: 'Missed assigned topics',
-  CUSTOM_PREP_BEHIND: 'Custom Prep behind',
-  DECLINING_PERFORMANCE: 'Declining performance',
-};
+// Attention categories the admin selects; they decide the WHOLE automation scope
+// (who is called, retried, rechecked and escalated). See prep365Recipients.CATEGORIES.
+const ALL_REASONS = R.CATEGORIES;
+const REASON_LABELS = { ...R.CATEGORY_LABELS, CUSTOM_PREP_BEHIND: 'Custom Prep behind' };
 const AUDIENCES = ['students', 'parents', 'both'];
 const LIMIT_ZONE = 'America/New_York';            // production daily allowance counts in US-Eastern days
 const OPEN_REQUEST = ['accepted', 'deferred'];
@@ -76,7 +72,8 @@ function toSettings(row) {
     testMode: row.test_mode !== false,
     audience: AUDIENCES.includes(row.audience) ? row.audience : 'students',
     selectedRecipients: (row.selected_recipients || []).map(String),
-    enabledReasons: (row.enabled_reasons && row.enabled_reasons.length ? row.enabled_reasons : ALL_REASONS),
+    // Never configured → all categories (previous behaviour). An empty selection → nobody (fail closed).
+    enabledReasons: row.enabled_reasons == null ? [...ALL_REASONS] : R.normaliseCategories(row.enabled_reasons),
     waitMinutes: row.wait_minutes || 120,
     dailyLimit: row.daily_limit ?? 100,
     retryMinutes: row.retry_minutes || 150,
@@ -158,7 +155,12 @@ async function updateSettings(patch, actor) {
     if (!(v >= min && v <= max)) throw err(msg, 400);
     row[col] = Math.round(v);
   }
-  if (patch.enabledReasons !== undefined) row.enabled_reasons = (patch.enabledReasons || []).filter(x => ALL_REASONS.includes(x));
+  if (patch.enabledReasons !== undefined) {
+    if (!Array.isArray(patch.enabledReasons)) throw err('enabledReasons must be a list of attention categories', 400);
+    const unknown = patch.enabledReasons.filter(x => !ALL_REASONS.includes(x) && x !== 'CUSTOM_PREP_BEHIND');
+    if (unknown.length) throw err('Unknown attention category: ' + unknown.join(', '), 400);
+    row.enabled_reasons = R.normaliseCategories(patch.enabledReasons);
+  }
   if (!Object.keys(row).length) return current;
   row.updated_by = /^[0-9a-f-]{36}$/i.test(actor?.id || '') ? actor.id : null;
   row.updated_by_email = actor?.email || null;
@@ -181,7 +183,8 @@ async function updateSettings(patch, actor) {
   }
   for (const [k, [col]] of Object.entries(INT_FIELDS)) if (row[col] !== undefined) details[k] = row[col];
   if (row.test_fast_timers !== undefined) details.testFastTimers = row.test_fast_timers;
-  if (row.enabled_reasons) details.enabledReasons = row.enabled_reasons;
+  const categoriesChanged = row.enabled_reasons !== undefined && JSON.stringify([...row.enabled_reasons].sort()) !== JSON.stringify([...current.enabledReasons].sort());
+  if (categoriesChanged) details.enabledReasons = row.enabled_reasons;
   const action = details.mode ? (details.mode === 'test' ? 'test_mode_on' : 'test_mode_off') : 'settings_updated';
   await audit(action, details, actor);
   logger.info(`[P365-AUTO] settings changed by ${actor?.email || actor?.id || 'unknown'}: ${JSON.stringify(details)}`);
@@ -191,6 +194,7 @@ async function updateSettings(patch, actor) {
   if (next.testMode && added.length) await resetForRetest(added).catch(e => logger.warn('[P365-AUTO] reset failed: ' + e.message));
   await reconcileQueued(next).catch(e => logger.warn('[P365-AUTO] reconcile failed: ' + e.message));
   if (next.testMode && next.selectedRecipients.length && (added.length || details.mode === 'test')) runSoon('test-list:' + (actor?.email || 'admin'), 2000);
+  if (categoriesChanged && (!next.testMode || next.selectedRecipients.length)) runSoon('categories:' + (actor?.email || 'admin'), 2000);
   if (!next.testMode && (details.mode === 'production' || details.audience)) runSoon('production:' + (actor?.email || 'admin'), 2000);
   return next;
 }
@@ -387,7 +391,12 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
       const prevActive = prev && ACTIVE_STAGES.includes(prev.stage) && prev.flow && Array.isArray(prev.flow.items);
       if (!cur.length) {
         if (req) await setRequest(req.request_id, { status: 'cancelled', reason: 'activity completed before the call' });
-        if (prevActive) { next.set(rec.key, resolvedRow(prev, iso, prev.flow.called ? 'Improved after the call — attention resolved' : 'Caught up before the call')); counts.resolved++; }
+        const outOfScope = R.categoriesOf(s).length > 0;   // still behind, just not on a ticked category
+        if (prevActive) {
+          next.set(rec.key, resolvedRow(prev, iso, outOfScope ? 'Not in the selected automation categories — follow-ups stopped'
+            : prev.flow.called ? 'Improved after the call — attention resolved' : 'Caught up before the call'));
+          counts.resolved++;
+        }
         if (prevActive || (prev && prev.status !== 'resolved')) seen.add(rec.key);
         continue;
       }
@@ -443,9 +452,12 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
       if (prev && prev.status === 'dial_failed' && now - Date.parse(prev.updated_at) < DIAL_RETRY_MS && st.stage !== 'escalated') {
         st.status = 'dial_failed'; st.status_detail = prev.status_detail; st.updated_at = prev.updated_at;
       } else if (st.stage === 'student_calling') {
+        // Direct parent call (student not called): production "Parents only", or Test Mode with
+        // the "Parents only" audience. Otherwise a parent is reached only through escalation.
+        const directOk = parentPath && (mode === 'production' || settings.audience === 'parents');
         if (!sAllowed) {
-          if (parentPath && !studentOut && !inWait) escalate(true);
-          else if (parentPath && inWait) { st.status = 'waiting'; st.status_detail = `SMS window — parent call from ${fmtLocal(Date.parse(st.attention_since) + waitMs)}`; counts.waiting++; }
+          if (directOk && !studentOut && !inWait) escalate(true);
+          else if (directOk && inWait) { st.status = 'waiting'; st.status_detail = `SMS window — parent call from ${fmtLocal(Date.parse(st.attention_since) + waitMs)}`; counts.waiting++; }
           else { st.status = 'not_selected'; st.status_detail = mode === 'test' ? 'Not on the Test list' : `Production calls: ${settings.audience}`; if (req) await setRequest(req.request_id, { status: 'rejected', reason: st.status_detail }); }
         } else if (inWait) {
           st.status = 'waiting'; st.status_detail = `Rechecking at ${fmtLocal(Date.parse(st.attention_since) + waitMs)} (SMS window)`; counts.waiting++;
@@ -603,7 +615,7 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
         const { rec, kids, st, req, day, attemptNo, zone, stage } = d;
         const children = kids.map(k => {
           const cs = next.get('s:' + k.student?.id);
-          return R.escalationFacts(k, { since: cs?.flow?.startedAt || null, items: cs?.flow?.escalatedItems?.length ? cs.flow.escalatedItems : null }, now.getTime());
+          return R.escalationFacts(k, { since: cs?.flow?.startedAt || null, items: cs?.flow?.escalatedItems?.length ? cs.flow.escalatedItems : (cs?.flow?.items?.length ? cs.flow.items : R.itemsOf(k, enabled)) }, now.getTime());
         });
         const ledgerRow = {
           student_id: rec.key, mode, call_day: day, attempt_no: attemptNo, stage, signature: st.signature,
@@ -618,6 +630,7 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
         try {
           const lead = await prep365Calling.upsertRecipientLead(rec, kids, campaignId, {
             prep365Automation: { mode, ledgerId: led.id, eventId: req?.event_id || null, stage, attemptNo },
+            prep365Focus: rec.type === 'student' ? R.codesOf(kids[0], enabled) : null,
             prep365Escalation: rec.type === 'parent' ? { stage, children } : null,
           });
           const leadId = String(lead._id || lead.id);
@@ -766,7 +779,7 @@ async function checkBeforeDial(lead) {
         const states = await loadStates(ids.map(id => 's:' + id));
         const children = kids.map(k => {
           const cs = states.get('s:' + k.student?.id);
-          return R.escalationFacts(k, { since: cs?.flow?.startedAt || null, items: cs?.flow?.escalatedItems?.length ? cs.flow.escalatedItems : null });
+          return R.escalationFacts(k, { since: cs?.flow?.startedAt || null, items: cs?.flow?.escalatedItems?.length ? cs.flow.escalatedItems : (cs?.flow?.items?.length ? cs.flow.items : R.itemsOf(k, settings.enabledReasons)) });
         });
         const fresh = await prep365Calling.upsertRecipientLead(rec, kids, lead.campaign_id, { prep365Automation: auto, prep365Escalation: { stage: auto.stage, children } });
         lead.qualification = fresh.qualification;
@@ -966,13 +979,22 @@ async function reconcileQueued(settings) {
   const runs = bulk.list().filter(r => r.source === RUN_SOURCE && (r.queued || 0) > 0);
   if (!runs.length) return 0;
   let dropped = 0;
+  let byKey = null;
+  try { ({ byKey } = await currentRecipients()); } catch { byKey = null; }   // unknown data → only the mode/list check below
   for (const r of runs) {
     const detail = bulk.getRun(r.runId);
     for (const j of (detail?.jobs || []).filter(j => j.state === 'queued')) {
       const { data: lead } = await supabase.from('leads').select('id, qualification').eq('id', j.leadId).maybeSingle();
       const key = lead ? leadKey(lead) : '';
-      const allowed = key && (keyType(key) === 'parent' ? parentAllowed(settings, key) : studentAllowed(settings, key));
-      if (!allowed && await bulk.cancelLead(j.leadId)) { dropped++; await onCancelled(lead || { id: j.leadId }, 'mode/selection changed'); }
+      let allowed = key && (keyType(key) === 'parent' ? parentAllowed(settings, key) : studentAllowed(settings, key));
+      let why = 'mode/selection changed';
+      if (allowed && byKey) {
+        const rec = byKey.get(key);
+        const ids = (lead.qualification?.prep365StudentIds || []).map(String);
+        const kids = rec ? R.childrenNeedingAttention(rec, settings.enabledReasons).filter(k => keyType(key) === 'student' || ids.includes(String(k.student?.id))) : [];
+        if (!kids.length) { allowed = false; why = 'no longer matches a selected attention category'; }
+      }
+      if (!allowed && await bulk.cancelLead(j.leadId)) { dropped++; await onCancelled(lead || { id: j.leadId }, why); }
     }
   }
   if (dropped) logger.info(`[P365-AUTO] reconcile: removed ${dropped} queued call(s) no longer allowed`);
@@ -1385,6 +1407,7 @@ async function getStatus() {
     },
     audit: (auditRows.data || []).map(a => ({ action: a.action, details: a.details, by: a.actor_email, at: a.created_at })),
     reasonLabels: REASON_LABELS,
+    categories: ALL_REASONS.map(code => ({ code, label: REASON_LABELS[code] })),
     stageLabels: STAGE_LABELS,
   };
 }

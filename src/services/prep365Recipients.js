@@ -17,10 +17,66 @@ const { normalisePhone } = require('./bulkCallService');
 const hasValue = v => v !== undefined && v !== null && String(v).trim() !== '';
 const DAY_MS = 86400000;
 
-/** Reason codes on a student, optionally limited to `enabled`. */
+// ── Attention categories (what the admin selects for automation) ────────────
+// Derived from Prep365's reason codes plus the student's Custom Prep plans, so
+// e.g. "missed topics" splits into daily vs weekly by each plan's schedule type.
+const CATEGORIES = [
+  'MISSED_DAILY_TOPICS', 'MISSED_WEEKLY_TOPICS', 'MISSED_ASSIGNED_TOPICS',
+  'DAILY_TEST_NOT_ATTEMPTED', 'WEEKLY_TEST_NOT_ATTEMPTED', 'NO_RECENT_TESTS',
+  'CUSTOM_PREP_INCOMPLETE', 'CUSTOM_PREP_BEHIND_SCHEDULE', 'INACTIVE', 'DECLINING_PERFORMANCE',
+];
+const CATEGORY_LABELS = {
+  MISSED_DAILY_TOPICS: 'Missed Daily Topics',
+  MISSED_WEEKLY_TOPICS: 'Missed Weekly Topics',
+  MISSED_ASSIGNED_TOPICS: 'Missed Assigned Topics / Content',
+  DAILY_TEST_NOT_ATTEMPTED: 'Daily Test Not Attempted',
+  WEEKLY_TEST_NOT_ATTEMPTED: 'Weekly Test Not Attempted',
+  NO_RECENT_TESTS: 'No Recent Tests',
+  CUSTOM_PREP_INCOMPLETE: 'Custom Prep Incomplete',
+  CUSTOM_PREP_BEHIND_SCHEDULE: 'Custom Prep Behind Schedule',
+  INACTIVE: 'Inactive on Prep365',
+  DECLINING_PERFORMANCE: 'Declining Test Performance',
+};
+// Old saved selections used Prep365's broad code for both Custom Prep cases.
+const LEGACY_CATEGORIES = { CUSTOM_PREP_BEHIND: ['CUSTOM_PREP_INCOMPLETE', 'CUSTOM_PREP_BEHIND_SCHEDULE'] };
+function normaliseCategories(list) {
+  return [...new Set((list || []).flatMap(c => LEGACY_CATEGORIES[c] || [c]))].filter(c => CATEGORIES.includes(c));
+}
+const plansOf = s => (Array.isArray(s.customPrep) ? s.customPrep : []);
+const scheduleOf = p => String(p.scheduleType || '').toLowerCase();
+const missedOf = p => (Array.isArray(p.missedTopics) ? p.missedTopics : []);
+const cpIncomplete = p => Boolean(p.pastEndDate) && (p.percentComplete == null || p.percentComplete < 100);
+const cpBehind = p => !p.pastEndDate && p.percentComplete != null && p.expectedPercentByNow != null && p.percentComplete < p.expectedPercentByNow;
+const rawCodes = s => [...new Set((s.reasons || []).map(r => r.code || r))];
+
+/** The attention categories a student matches right now (from Prep365's latest data). */
+function categoriesOf(s) {
+  const raw = new Set(rawCodes(s));
+  const plans = plansOf(s);
+  const out = new Set();
+  for (const c of ['INACTIVE', 'NO_RECENT_TESTS', 'DECLINING_PERFORMANCE', 'DAILY_TEST_NOT_ATTEMPTED', 'WEEKLY_TEST_NOT_ATTEMPTED']) if (raw.has(c)) out.add(c);
+  if (raw.has('MISSED_ASSIGNED_TOPICS')) {
+    out.add('MISSED_ASSIGNED_TOPICS');
+    if (plans.some(p => scheduleOf(p) === 'daily' && missedOf(p).length)) out.add('MISSED_DAILY_TOPICS');
+    if (plans.some(p => scheduleOf(p) === 'weekly' && missedOf(p).length)) out.add('MISSED_WEEKLY_TOPICS');
+  }
+  if (raw.has('CUSTOM_PREP_BEHIND') || raw.has('CUSTOM_PREP_INCOMPLETE')) {
+    const inc = plans.some(cpIncomplete), beh = plans.some(cpBehind);
+    if (inc) out.add('CUSTOM_PREP_INCOMPLETE');
+    if (beh) out.add('CUSTOM_PREP_BEHIND_SCHEDULE');
+    if (!inc && !beh) out.add(raw.has('CUSTOM_PREP_INCOMPLETE') ? 'CUSTOM_PREP_INCOMPLETE' : 'CUSTOM_PREP_BEHIND_SCHEDULE');
+  }
+  return CATEGORIES.filter(c => out.has(c));
+}
+
+/**
+ * Without `enabled`: Prep365's raw reason codes (unchanged, used by manual calls).
+ * With `enabled` (the admin's selected categories): the student's matching categories.
+ */
 function codesOf(s, enabled = null) {
-  const codes = [...new Set((s.reasons || []).map(r => r.code || r))];
-  return (enabled ? codes.filter(c => enabled.includes(c)) : codes).sort();
+  if (!enabled) return rawCodes(s).sort();
+  const sel = normaliseCategories(enabled);
+  return categoriesOf(s).filter(c => sel.includes(c)).sort();
 }
 
 function studentOptedOut(s) {
@@ -170,22 +226,26 @@ const newer = (a, b) => Boolean(a) && (!b || Date.parse(a) > Date.parse(b));
  */
 function itemsOf(s, enabled = null) {
   const items = [];
-  for (const c of codesOf(s, enabled)) {
-    if (c === 'MISSED_ASSIGNED_TOPICS') {
-      const topics = [];
-      for (const p of s.customPrep || []) {
-        for (const t of Array.isArray(p.missedTopics) ? p.missedTopics : []) {
-          const it = typeof t === 'string' ? { topic: t } : (t || {});
-          topics.push(`MT:${planKey(p)}:${it.periodIndex ?? ''}:${it.topic || ''}`);
-        }
+  const topicsIn = plans => {
+    const out = [];
+    for (const p of plans) {
+      for (const t of missedOf(p)) {
+        const it = typeof t === 'string' ? { topic: t } : (t || {});
+        out.push(`MT:${planKey(p)}:${it.periodIndex ?? ''}:${it.topic || ''}`);
       }
-      items.push(...(topics.length ? topics : ['R:MISSED_ASSIGNED_TOPICS']));
-    } else if (c === 'CUSTOM_PREP_BEHIND') {
-      const plans = (s.customPrep || []).filter(p => p.percentComplete != null && p.expectedPercentByNow != null && p.percentComplete < p.expectedPercentByNow);
-      items.push(...(plans.length ? plans.map(p => 'CP:' + planKey(p)) : ['R:CUSTOM_PREP_BEHIND']));
-    } else {
-      items.push('R:' + c);
     }
+    return out;
+  };
+  const plans = plansOf(s);
+  // Same topic / plan under two selected categories → one item (no duplicate work).
+  for (const c of (enabled ? codesOf(s, enabled) : categoriesOf(s))) {
+    let list = null;
+    if (c === 'MISSED_ASSIGNED_TOPICS') list = topicsIn(plans);
+    else if (c === 'MISSED_DAILY_TOPICS') list = topicsIn(plans.filter(p => scheduleOf(p) === 'daily'));
+    else if (c === 'MISSED_WEEKLY_TOPICS') list = topicsIn(plans.filter(p => scheduleOf(p) === 'weekly'));
+    else if (c === 'CUSTOM_PREP_INCOMPLETE') list = plans.filter(cpIncomplete).map(p => 'CP:' + planKey(p));
+    else if (c === 'CUSTOM_PREP_BEHIND_SCHEDULE') list = plans.filter(cpBehind).map(p => 'CP:' + planKey(p));
+    items.push(...(list && list.length ? list : ['R:' + c]));
   }
   return [...new Set(items)].sort();
 }
@@ -224,22 +284,32 @@ function outstandingItems(original, s, enabled, baseline = {}) {
 function escalationFacts(s, { since = null, items = null } = {}, now = Date.now()) {
   const a = studentAttention(s, now);
   const sinceDays = since ? Math.max(1, Math.floor((now - Date.parse(since)) / DAY_MS)) : null;
+  // `items` = the student's pending items for the SELECTED categories only, so a
+  // parent hears about exactly those (tests / Custom Prep only when selected).
   const list = items || itemsOf(s);
   const topics = list.filter(i => i.startsWith('MT:')).map(i => i.split(':').slice(3).join(':')).filter(Boolean);
-  const plan = a.customPrep.find(p => p.percentComplete !== null) || null;
+  const testsInScope = list.some(i => /^R:(NO_RECENT_TESTS|DAILY_TEST_NOT_ATTEMPTED|WEEKLY_TEST_NOT_ATTEMPTED)$/.test(i));
+  const cpKeys = list.filter(i => i.startsWith('CP:')).map(i => i.slice(3));
+  const cpInScope = cpKeys.length > 0 || list.some(i => /^R:CUSTOM_PREP/.test(i));
+  const cpPlan = plansOf(s).find(p => cpKeys.includes(planKey(p))) || null;
+  const plan = cpPlan
+    ? { planName: cpPlan.planName || 'Custom Prep plan', percentComplete: cpPlan.percentComplete ?? null, expectedPercentByNow: cpPlan.expectedPercentByNow ?? null }
+    : (a.customPrep.find(p => p.percentComplete !== null) || null);
   return {
     studentId: String(s.student?.id || ''),
     studentName: s.student?.name || 'Student',
     missedTopicCount: topics.length,
     missedTopics: topics.slice(0, 5),
-    daysPending: Math.max(a.daysOverdue ?? 0, sinceDays ?? 0, a.daysInactive ?? 0) || null,
-    testsAttempted: since ? newer(s.tests?.lastTestAt, since) : (a.daysSinceLastTest != null && a.daysSinceLastTest <= 7),
-    daysSinceLastTest: a.daysSinceLastTest,
+    daysPending: Math.max(a.daysOverdue ?? 0, sinceDays ?? 0, list.includes('R:INACTIVE') ? (a.daysInactive ?? 0) : 0) || null,
+    testsAttempted: testsInScope ? (since ? newer(s.tests?.lastTestAt, since) : (a.daysSinceLastTest != null && a.daysSinceLastTest <= 7)) : null,
+    daysSinceLastTest: testsInScope ? a.daysSinceLastTest : null,
     inactiveDays: list.includes('R:INACTIVE') ? a.daysInactive : null,
-    customPrep: plan ? {
+    decliningScores: list.includes('R:DECLINING_PERFORMANCE'),
+    customPrep: cpInScope && plan ? {
       planName: plan.planName, percentComplete: plan.percentComplete, expectedPercentByNow: plan.expectedPercentByNow,
-      onTrack: plan.expectedPercentByNow == null || plan.percentComplete >= plan.expectedPercentByNow,
+      onTrack: plan.expectedPercentByNow == null || plan.percentComplete == null || plan.percentComplete >= plan.expectedPercentByNow,
     } : null,
+    pendingItems: list.slice(0, 30),
     reasonCodes: [...new Set(list.map(i => i.startsWith('R:') ? i.slice(2) : i.startsWith('MT:') ? 'MISSED_ASSIGNED_TOPICS' : 'CUSTOM_PREP_BEHIND'))],
   };
 }
@@ -256,6 +326,7 @@ function toView(rec, now = Date.now()) {
     id: String(c.student?.id || ''),
     name: c.student?.name || 'Student',
     reasons: (c.reasons || []).map(r => ({ code: r.code || r, label: r.label || r.code || r, detail: r.detail || '' })),
+    categories: categoriesOf(c),
     attention: studentAttention(c, now),
     optedOut: studentOptedOut(c),
   }));
@@ -269,5 +340,6 @@ function toView(rec, now = Date.now()) {
 
 module.exports = {
   buildRecipients, childrenNeedingAttention, studentAttention, codesOf, studentOptedOut, toView,
+  CATEGORIES, CATEGORY_LABELS, categoriesOf, normaliseCategories,
   itemsOf, progressBaseline, outstandingItems, escalationFacts, profileTimeZone,
 };
