@@ -561,6 +561,57 @@ async function start() {
   }
 }
 
+// ── Live view (Student Check-ins → Live calls) ─────────────────────────
+
+const jobView = j => ({
+  jobId: j.id, runId: j.runId, leadId: j.leadId, name: j.name || '', destination: j.destination || '',
+  state: j.state, outcome: j.outcome || '', error: j.error || '', source: j.run?.meta?.source || '',
+  label: j.run?.meta?.label || '', enqueuedAt: iso(j.enqueuedAt), startedAt: iso(j.requestStartedAt),
+  answeredAt: iso(j.acceptedAt), endedAt: iso(j.endedAt), nextAttemptAt: iso(j.nextAttemptAt),
+});
+
+/**
+ * Prep365 calls right now, in dial order: the call(s) in progress, who is next
+ * (same order pump() uses) and the most recently finished calls.
+ */
+function liveQueue({ recent = 15 } = {}) {
+  const ordered = [...runs.values()].filter(r => PREP365_SOURCES.has(r.meta.source)).sort((a, b) => a.createdAt - b.createdAt);
+  const current = [], next = [], done = [];
+  for (const run of ordered) {
+    for (const j of run.jobs) {
+      if (j.state === 'dialing' || j.state === 'active') current.push(jobView(j));
+      else if (j.state === 'queued' && !run.stopped) next.push(jobView(j));
+      else if (TERMINAL.has(j.state) && j.endedAt) done.push(jobView(j));
+    }
+  }
+  done.sort((a, b) => Date.parse(b.endedAt) - Date.parse(a.endedAt));
+  return { concurrency: CONCURRENCY, ringTimeoutSecs: RING_TIMEOUT_SECS, current, next, recent: done.slice(0, recent) };
+}
+
+/**
+ * Admin Stop for one Prep365 call: a waiting call leaves the queue; a call that
+ * is ringing / in progress is hung up and the next one goes out.
+ * Returns { job, wasLive } or null if the call is not live / queued.
+ */
+async function stopJob(jobId, reason = 'stopped-by-admin') {
+  for (const run of runs.values()) {
+    const job = run.jobs.find(j => j.id === jobId);
+    if (!job) continue;
+    if (job.state === 'queued') {
+      finish(job, 'canceled', reason);
+      await restoreStatuses([job]);
+      return { job: jobView(job), wasLive: false, leadId: job.leadId, source: run.meta.source };
+    }
+    if (job.state === 'dialing' || job.state === 'active') {
+      if (job.callSid) await callSvc.endCall(job.callSid).catch(e => logger.warn(`[BULK] stop: hangup failed ${e.message}`));
+      finish(job, 'canceled', reason);    // frees the slot now; the call webhook still records the final status
+      return { job: jobView(job), wasLive: true, leadId: job.leadId, source: run.meta.source };
+    }
+    return null;
+  }
+  return null;
+}
+
 function list() {
   return [...runs.values()].sort((a, b) => b.createdAt - a.createdAt).map(summary);
 }
@@ -579,4 +630,4 @@ function getRun(runId) {
   };
 }
 
-module.exports = { enqueue, onCallEnded, stopRun, cancelLead, start, list, getRun, normalisePhone, RING_TIMEOUT_SECS, CONCURRENCY };
+module.exports = { enqueue, onCallEnded, stopRun, cancelLead, liveQueue, stopJob, start, list, getRun, normalisePhone, RING_TIMEOUT_SECS, CONCURRENCY };

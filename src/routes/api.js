@@ -1843,6 +1843,50 @@ router.get('/prep365/automation/calls/:id', requireAdminRole, async (req, res) =
     res.json(call);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
+/**
+ * GET /api/prep365/automation/calls/:id/recording — the call's audio (MP3), kept in our
+ * private storage so the link never expires. Prep365 server (service key) or admin.
+ */
+router.get('/prep365/automation/calls/:id/recording', prep365ServiceOrAdmin, async (req, res) => {
+  try {
+    if (!/^[\w-]{1,64}$/.test(req.params.id)) return res.status(400).json({ error: 'Bad call id' });
+    const buf = await require('../services/prep365Automation').getRecording(req.params.id);
+    if (!buf) return res.status(404).json({ error: 'Recording not found' });
+    res.set({ 'Content-Type': 'audio/mpeg', 'Content-Length': buf.length, 'Cache-Control': 'private, max-age=3600' });
+    res.end(buf);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+/**
+ * GET /api/prep365/live-calls — Prep365 calls in dial order: in progress, up next,
+ * recently finished (manual + automated, Test and Production).
+ */
+router.get('/prep365/live-calls', requireAdminRole, async (req, res) => {
+  try {
+    const q = require('../services/bulkCallService').liveQueue();
+    const all = [...q.current, ...q.next, ...q.recent];
+    const det = await require('../services/prep365Automation').liveDetails([...new Set(all.map(j => j.leadId))]);
+    const missing = all.filter(j => !j.name && !det.get(String(j.leadId))?.name).map(j => j.leadId);
+    const names = new Map();
+    if (missing.length) {
+      const { data } = await require('../db/supabase').from('leads').select('id, full_name').in('id', [...new Set(missing)]);
+      for (const l of data || []) names.set(String(l.id), l.full_name);
+    }
+    const add = j => { const d = det.get(String(j.leadId)) || {}; return { ...j, ...d, name: j.name || d.name || names.get(String(j.leadId)) || 'Unknown', automated: j.source === 'prep365-automation' }; };
+    res.json({ ...q, current: q.current.map(add), next: q.next.map(add), recent: q.recent.map(add), at: new Date().toISOString() });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+/** POST /api/prep365/live-calls/:jobId/stop — admin: hang up a live call or drop a waiting one. */
+router.post('/prep365/live-calls/:jobId/stop', requireAdminRole, async (req, res) => {
+  try {
+    const r = await require('../services/bulkCallService').stopJob(String(req.params.jobId));
+    if (!r) return res.status(404).json({ error: 'That call already finished' });
+    if (r.source === 'prep365-automation') {
+      await require('../services/prep365Automation').onAdminStop(r.leadId, { live: r.wasLive, by: req.user?.email || null }).catch(() => {});
+    }
+    logger.info(`[LIVE] ${req.user?.email || 'admin'} stopped ${r.wasLive ? 'live' : 'queued'} call job=${req.params.jobId} lead=${r.leadId}`);
+    res.json({ ok: true, wasLive: r.wasLive, message: r.wasLive ? 'Call hung up — the next call goes out now.' : 'Removed from the queue.' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 /** POST /api/prep365/automation/sync/retry — re-send failed call records to Prep365 (admin). */
 router.post('/prep365/automation/sync/retry', requireAdminRole, async (req, res) => {
   try { res.json({ ok: true, requeued: await require('../services/prep365Automation').retrySync(req.body?.ids || null) }); }

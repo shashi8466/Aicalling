@@ -324,6 +324,74 @@ function prep365StudentScript(lead) {
   };
 }
 
+// ── One-way announcement (automated student calls) ─────────────────────────
+// Automated Prep365 student calls are announcements: Annie reads ONE reminder
+// covering every pending item in the selected categories, then hangs up. No
+// questions, no identity check, no waiting for a reply.
+const ANNOUNCE_CATS = ['MISSED_DAILY_TOPICS', 'MISSED_WEEKLY_TOPICS', 'MISSED_ASSIGNED_TOPICS', 'CUSTOM_PREP_INCOMPLETE', 'CUSTOM_PREP_BEHIND_SCHEDULE'];
+
+/** True for an automated (Test / Production) call to a STUDENT. Manual and parent calls stay interactive. */
+function isPrep365Announcement(lead) {
+  const q = lead?.qualification || {};
+  return q.prep365RecipientType !== 'parent' && Boolean(q.prep365Automation) && q.prep365Automation.mode !== 'manual'
+    && Array.isArray(q.prep365Focus) && q.prep365Focus.some(c => ANNOUNCE_CATS.includes(c));
+}
+
+/**
+ * The announcement for one student: { text, points[] }. Mentions only the
+ * categories the student matches among the selected ones (prep365Focus),
+ * using their latest synced Prep365 data.
+ */
+function prep365Announcement(lead) {
+  const q = lead?.qualification || {};
+  const focus = new Set(Array.isArray(q.prep365Focus) ? q.prep365Focus : []);
+  const snap = q.prep365Snapshot || {};
+  const plans = Array.isArray(snap.customPrep) ? snap.customPrep : [];
+  const first = speakName((q.prep365StudentName || lead.fullName || 'there').split(' ')[0]);
+  const sched = p => String(p.scheduleType || '').toLowerCase();
+  const topicsOf = list => { const seen = new Set(); return list.flatMap(p => recentMissed(p)).filter(t => !seen.has(t.topic) && seen.add(t.topic)); };
+  const sentences = [], points = [];
+  const topicLine = (kind, list) => {
+    if (!list.length) return;
+    const names = fewNames(list.slice(0, 2).map(t => t.topic));
+    sentences.push(`You have missed ${list.length} ${kind ? kind + ' ' : ''}topic${list.length === 1 ? '' : 's'}, including ${names}.`);
+    points.push(`Missed ${list.length} ${kind ? kind + ' ' : 'assigned '}topic${list.length === 1 ? '' : 's'} (${list.slice(0, 5).map(t => t.topic).join(', ')})`);
+  };
+  const daily = focus.has('MISSED_DAILY_TOPICS') || focus.has('MISSED_ASSIGNED_TOPICS') ? topicsOf(plans.filter(p => sched(p) === 'daily')) : [];
+  const weekly = focus.has('MISSED_WEEKLY_TOPICS') || focus.has('MISSED_ASSIGNED_TOPICS') ? topicsOf(plans.filter(p => sched(p) === 'weekly')) : [];
+  topicLine('daily', daily);
+  topicLine('weekly', weekly);
+  if (focus.has('MISSED_ASSIGNED_TOPICS')) topicLine('', topicsOf(plans.filter(p => !['daily', 'weekly'].includes(sched(p)))));
+  if (focus.has('CUSTOM_PREP_INCOMPLETE')) {
+    for (const p of plans.filter(x => x.pastEndDate && (x.percentComplete == null || x.percentComplete < 100)).slice(0, 1)) {
+      const left = Math.max(0, (p.totalTasks || 0) - (p.completedTasks || 0));
+      sentences.push(`Some activities in your Custom Prep plan are still incomplete${left ? `: ${left} ${left === 1 ? 'activity is' : 'activities are'} pending` : ''}.`);
+      points.push(`Custom Prep incomplete: ${p.planName || 'plan'}${p.percentComplete != null ? ` (${Math.round(p.percentComplete)}% done)` : ''}${left ? `, ${left} pending` : ''}`);
+    }
+  }
+  if (focus.has('CUSTOM_PREP_BEHIND_SCHEDULE')) {
+    for (const p of plans.filter(x => !x.pastEndDate && x.percentComplete != null && x.expectedPercentByNow != null && x.percentComplete < x.expectedPercentByNow).slice(0, 1)) {
+      sentences.push(`Your Custom Prep plan is behind schedule: it is ${pct(p.percentComplete)} complete, when about ${pct(p.expectedPercentByNow)} was expected by now.`);
+      points.push(`Custom Prep behind schedule: ${p.planName || 'plan'} ${Math.round(p.percentComplete)}% done vs ~${Math.round(p.expectedPercentByNow)}% expected`);
+    }
+  }
+  if (!sentences.length) sentences.push('Some of your assigned activities are not completed yet.');
+  const followUp = (q.prep365Automation?.round || 0) > 0;
+  const hasTopics = daily.length || weekly.length;
+  const text = [
+    `Hello ${first}! This is Annie, your AI assistant from ${BRAND}.`,
+    followUp
+      ? "I'm following up because some of your assigned activities in Prep365 are still pending."
+      : "I'm calling because we noticed that some of your assigned activities in Prep365 are still pending.",
+    ...sentences,
+    'Please log in to your Prep365 account and complete these activities according to your preparation schedule.',
+    hasTopics ? 'Staying consistent with your daily and weekly preparation will help you stay on track.' : 'Staying consistent with your preparation is important for your progress.',
+    'If you are facing any difficulties completing these activities, please let us know so we can help you.',
+    `Thank you, ${first}. All the best with your preparation!`,
+  ].join(' ');
+  return { text, points, followUp };
+}
+
 // ── Campaign definitions ────────────────────────────────────────────────────
 const CAMPAIGNS = {
   'prep365-retention': {
@@ -331,7 +399,10 @@ const CAMPAIGNS = {
     name: 'Prep365 Study Plan Check-in',
     program: 'Prep365',
     isPrep365: true,
+    // Automated student calls: one-way announcement, then hang up (see isPrep365Announcement).
+    hangupAfterOpener: (vars, lead) => isPrep365Announcement(lead),
     opener: (lead) => {
+      if (isPrep365Announcement(lead)) return prep365Announcement(lead).text;
       const isParent = lead.qualification?.prep365RecipientType === 'parent';
       const studentFirst = prep365ChildFirstNames(lead) || (lead.qualification?.prep365StudentName || lead.fullName || 'there').split(' ')[0];
       const parentName = lead.parentName || lead.fullName || 'there';
@@ -1037,4 +1108,4 @@ function defaultTypes() {
   return Object.keys(CAMPAIGNS);
 }
 
-module.exports = { getCampaign, defaultTypes, fillPlaceholders, hasScriptOverride, prep365Facts, prep365StudentScript, DEFAULT_TYPE, CAMPAIGNS, CALL_TYPES, PLACEHOLDERS, PREP365_PLACEHOLDERS };
+module.exports = { getCampaign, defaultTypes, fillPlaceholders, hasScriptOverride, prep365Facts, prep365StudentScript, prep365Announcement, isPrep365Announcement, DEFAULT_TYPE, CAMPAIGNS, CALL_TYPES, PLACEHOLDERS, PREP365_PLACEHOLDERS };

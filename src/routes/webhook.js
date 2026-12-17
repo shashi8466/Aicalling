@@ -325,7 +325,7 @@ router.post('/call/start', async (req, res) => {
     // without a question) speak the opener verbatim and hang up immediately —
     // no <Gather>, no waiting for a reply.
     const hangupAfterOpener = typeof campaign.hangupAfterOpener === 'function'
-      ? campaign.hangupAfterOpener(campaignVars)
+      ? campaign.hangupAfterOpener(campaignVars, lead)
       : campaign.hangupAfterOpener;
     if (hangupAfterOpener) {
       logger.info(`[CALL] One-way script for ${lead.fullName} — hanging up after opener`);

@@ -52,7 +52,8 @@ const LIMIT_ZONE = 'America/New_York';            // production daily allowance 
 const OPEN_REQUEST = ['accepted', 'deferred'];
 const REQUEST_TTL_MS = 7 * 86400000;
 const DIAL_RETRY_MS = 30 * 60 * 1000;             // provider refused (never rang) → retry
-const MAX_STUDENT_ROUNDS = 3;                     // 'students' audience: rounds before "needs counselor"
+const MAX_STUDENT_ROUNDS = 1000;                  // 'students' audience: keep following up until the work is done
+const STUDENT_CALLS_PER_DAY = 1;                  // hard rule: max ONE automated call per student per local day
 const ACTIVE_STAGES = ['student_calling', 'monitoring', 'escalated', 'parent_monitoring', 'needs_counselor'];
 const COUNTED = r => r.outcome !== 'cancelled' && !(r.outcome === 'failed' && !r.telnyx_call_id);   // attempts that rang or are in flight
 
@@ -73,11 +74,14 @@ function toSettings(row) {
     audience: AUDIENCES.includes(row.audience) ? row.audience : 'students',
     selectedRecipients: (row.selected_recipients || []).map(String),
     // Never configured → all categories (previous behaviour). An empty selection → nobody (fail closed).
-    enabledReasons: row.enabled_reasons == null ? [...ALL_REASONS] : R.normaliseCategories(row.enabled_reasons),
+    // Only the automatable categories can ever be active (see R.AUTOMATED_CATEGORIES).
+    enabledReasons: (row.enabled_reasons == null ? [...R.AUTOMATED_CATEGORIES] : R.normaliseCategories(row.enabled_reasons))
+      .filter(c => R.AUTOMATED_CATEGORIES.includes(c)),
     waitMinutes: row.wait_minutes || 120,
     dailyLimit: row.daily_limit ?? 100,
     retryMinutes: row.retry_minutes || 150,
-    studentAttemptsPerDay: row.student_attempts_per_day || 2,
+    // Test Mode "fast timers" relax the daily rule so a whole cycle can be checked in minutes.
+    studentAttemptsPerDay: row.test_mode && row.test_fast_timers ? 5 : STUDENT_CALLS_PER_DAY,
     recheckHours: row.recheck_hours || 48,
     parentAttemptsPerDay: row.parent_attempts_per_day || 1,
     parentMaxCalls: row.parent_max_calls || 3,
@@ -101,6 +105,8 @@ function timers(settings) {
   return {
     fast,
     retryMs: fast ? 3 * 60000 : settings.retryMinutes * 60000,
+    // No answer → the next call is on the student's NEXT local day (8 AM their time), after a fresh recheck.
+    retryAt: (phone, now) => (fast ? new Date(now.getTime() + 3 * 60000) : CW.nextLocalMorning(phone, now)),
     recheckMs: fast ? 5 * 60000 : settings.recheckHours * 3600000,
     parentRetryAt: (phone, now) => (fast ? new Date(now.getTime() + 5 * 60000) : CW.nextLocalMorning(phone, now)),
     parentPerDay: fast ? settings.parentMaxCalls : settings.parentAttemptsPerDay,
@@ -159,6 +165,8 @@ async function updateSettings(patch, actor) {
     if (!Array.isArray(patch.enabledReasons)) throw err('enabledReasons must be a list of attention categories', 400);
     const unknown = patch.enabledReasons.filter(x => !ALL_REASONS.includes(x) && x !== 'CUSTOM_PREP_BEHIND');
     if (unknown.length) throw err('Unknown attention category: ' + unknown.join(', '), 400);
+    const notAuto = R.normaliseCategories(patch.enabledReasons).filter(x => !R.AUTOMATED_CATEGORIES.includes(x));
+    if (notAuto.length) throw err('Only Missed Daily Topics, Missed Weekly Topics, Custom Prep Incomplete and Custom Prep Behind Schedule can be automated (not: ' + notAuto.map(c => REASON_LABELS[c] || c).join(', ') + ')', 400);
     row.enabled_reasons = R.normaliseCategories(patch.enabledReasons);
   }
   if (!Object.keys(row).length) return current;
@@ -412,7 +420,14 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
       if (flow.called && !stillFlagged.length) {
         // Everything the call was about is done; what is flagged now is genuinely new.
         flow = freshFlow(s, enabled, iso); stage = 'student_calling'; newEpisode = true; outstanding = flow.items;
-      } else if (flow.called && (stillFlagged.length < flow.items.length || outstanding.length < stillFlagged.length)) {
+      } else if (flow.called && settings.audience === 'students' && stillFlagged.length < flow.items.length) {
+        // Students only: completed items are resolved and dropped; the schedule (next-day retry or
+        // 2-day recheck) stays, and the next call covers only what is still pending.
+        progressNote = `Progress made (${flow.items.length - stillFlagged.length} of ${flow.items.length} item(s) done)`;
+        Object.assign(flow, { items: stillFlagged, progressAt: iso, progressNote });
+        outstanding = stillFlagged;
+        progressNote = null;
+      } else if (flow.called && settings.audience !== 'students' && (stillFlagged.length < flow.items.length || outstanding.length < stillFlagged.length)) {
         // Progress since the last baseline (a topic done, logged in, took a test, fewer
         // Custom Prep tasks behind): no escalation — keep monitoring from the new baseline.
         progressNote = `Progress made (${flow.items.length - outstanding.length} of ${flow.items.length} item(s) improved)`;
@@ -438,7 +453,9 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
       const tz = R.profileTimeZone(rec) || req?.payload?.timeZone || null;
       const sAllowed = studentAllowed(settings, rec.key);
       const cands = parentCandidates(sid, parentsByStudent, settings);
-      const parentPath = mode === 'test' ? cands.length > 0 : ['parents', 'both'].includes(settings.audience);
+      // "Students only": automated calls go to the student alone — never to a parent.
+      const parentPath = settings.audience === 'students' ? false
+        : mode === 'test' ? cands.length > 0 : ['parents', 'both'].includes(settings.audience);
       const studentOut = rec.blockedReason === 'opted_out' || rec.blockedReason === 'do_not_contact';
       // `again` = re-escalation after a parent call: parent attempts keep counting toward parent_max_calls.
       const escalate = (direct, again = false) => {
@@ -464,12 +481,13 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
           st.next_action_at = new Date(Date.parse(st.attention_since) + waitMs).toISOString();
         } else if (flow.nextAttemptAt && Date.parse(flow.nextAttemptAt) > now.getTime()) {
           st.status = 'retry_scheduled'; st.next_action_at = flow.nextAttemptAt; counts.retryScheduled++;
-          st.status_detail = `No answer — 2nd attempt at ${fmtLocal(flow.nextAttemptAt, CW.checkContactWindow(rec.phone, now, tz).zones[0])}`;
+          st.status_detail = `No answer — next call ${fmtLocal(flow.nextAttemptAt, CW.checkContactWindow(rec.phone, now, tz).zones[0])} (after a fresh recheck)`;
         } else {
           const g = gate(rec, st, settings.studentAttemptsPerDay, tz);
           if (g !== 'stop') {
-            st.status = 'due'; st.status_detail = req ? `Due — requested by Prep365 (${req.event_id})` : (flow.roundAttempts ? 'Due — 2nd attempt' : 'Due — first call');
-            due.push({ rec, kids: [s], st, req, ...g, stage: flow.roundAttempts ? 'student_second' : 'student_first' });
+            const sStage = flow.roundAttempts ? 'student_second' : (flow.rounds ? 'student_recheck' : 'student_first');
+            st.status = 'due'; st.status_detail = req ? `Due — requested by Prep365 (${req.event_id})` : ({ student_second: 'Due — call after no answer', student_recheck: 'Due — still behind after the progress recheck', student_first: 'Due — first call' })[sStage];
+            due.push({ rec, kids: [s], st, req, ...g, stage: sStage });
           } else if (req && st.status === 'deferred' && req.status !== 'deferred') await setRequest(req.request_id, { status: 'deferred', reason: st.status_detail });
         }
       }
@@ -486,7 +504,7 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
           else { st.stage = 'needs_counselor'; st.escalation_status = cands.length ? 'exhausted' : 'no_parent'; }
         } else if (parentPath && cands.length) {
           escalate(false);
-        } else if (mode === 'test' && parentPath === false && (parentsByStudent.get(sid) || []).some(p => p.callable)) {
+        } else if (mode === 'test' && parentPath === false && settings.audience !== 'students' && (parentsByStudent.get(sid) || []).some(p => p.callable)) {
           st.status = 'escalation_due'; st.escalation_status = 'waiting_test_list'; counts.escalated++;
           st.status_detail = 'Still behind after the recheck — add a linked parent to the Test list to test the parent call';
         } else if (['parents', 'both'].includes(settings.audience) && mode === 'production' && !cands.length) {
@@ -495,7 +513,7 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
           if (st.stage === 'student_calling') Object.assign(flow, { roundAttempts: 0, nextAttemptAt: null });
         } else if (flow.rounds < MAX_STUDENT_ROUNDS && sAllowed) {
           st.stage = 'student_calling'; Object.assign(flow, { roundAttempts: 0, nextAttemptAt: null });
-          st.status = 'due_next'; st.status_detail = 'Still behind after the recheck — new student call round';
+          st.status = 'due_next'; st.status_detail = 'Still behind after the progress recheck — calling again';
         } else {
           st.stage = 'needs_counselor';
         }
@@ -629,7 +647,7 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
         if (led.error) { st.status = 'cooldown'; st.status_detail = led.error; continue; }
         try {
           const lead = await prep365Calling.upsertRecipientLead(rec, kids, campaignId, {
-            prep365Automation: { mode, ledgerId: led.id, eventId: req?.event_id || null, stage, attemptNo },
+            prep365Automation: { mode, ledgerId: led.id, eventId: req?.event_id || null, stage, attemptNo, round: next.get(rec.key)?.flow?.rounds || 0 },
             prep365Focus: rec.type === 'student' ? R.codesOf(kids[0], enabled) : null,
             prep365Escalation: rec.type === 'parent' ? { stage, children } : null,
           });
@@ -719,7 +737,7 @@ function finishRun(r) {
 }
 
 const STAGE_LABELS = {
-  student_first: 'Student — 1st attempt', student_second: 'Student — 2nd attempt',
+  student_first: 'Student — 1st call', student_second: 'Student — call after no answer', student_recheck: 'Student — call after progress recheck',
   parent_escalation: 'Parent escalation', parent_followup: 'Parent follow-up', manual: 'Manual call',
 };
 
@@ -759,6 +777,13 @@ async function checkBeforeDial(lead) {
       if (!kids.length) return { ok: false, reason: 'activity completed' };
       const st = (await loadStates([key])).get(key);
       if (st && st.stage && st.stage !== 'student_calling') return { ok: false, reason: `no longer due (${st.stage})` };
+      // Recheck right before dialing: the reminder mentions only what is still pending now.
+      const focus = R.codesOf(kids[0], settings.enabledReasons);
+      if (!focus.length) return { ok: false, reason: 'activity completed' };
+      const fresh = await prep365Calling.upsertRecipientLead(rec, kids, lead.campaign_id, { prep365Automation: auto, prep365Focus: focus, prep365Escalation: null });
+      lead.qualification = fresh.qualification;
+      lead.notes = fresh.notes;
+      await supabase.from('prep365_automation_calls').update({ reason_codes: focus }).eq('lead_id', lead.id).eq('outcome', 'queued');
     } else {
       const ids = kids.map(k => String(k.student?.id || ''));
       const states = await loadStates(ids.map(id => 's:' + id));
@@ -813,6 +838,49 @@ async function onCancelled(lead, reason) {
 }
 
 /**
+ * An admin pressed Stop on an automated call (Live calls). A waiting call is
+ * cancelled and the student is not called again today (next local morning,
+ * after a fresh recheck). A live call is just noted — its final status comes
+ * from the call webhook as usual.
+ */
+async function onAdminStop(leadId, { live = false, by = null } = {}) {
+  const nowIso = new Date().toISOString();
+  const note = `Stopped by admin${by ? ' (' + by + ')' : ''}`;
+  if (live) {
+    await supabase.from('prep365_automation_calls').update({ detail: note, updated_at: nowIso })
+      .eq('lead_id', String(leadId)).in('outcome', ['queued', 'calling']);
+    return;
+  }
+  const { data: rows } = await supabase.from('prep365_automation_calls')
+    .update({ outcome: 'cancelled', detail: note, failure_reason: note, sync_status: 'skipped', updated_at: nowIso })
+    .eq('lead_id', String(leadId)).in('outcome', ['queued', 'calling']).select('student_id, phone, mode');
+  for (const r of rows || []) {
+    if (r.mode === 'manual' || !String(r.student_id).startsWith('s:')) continue;
+    const st = (await loadStates([r.student_id])).get(r.student_id);
+    if (!st) continue;
+    const at = CW.nextLocalMorning(r.phone || st.phone, new Date()).toISOString();
+    await supabase.from('prep365_automation_students').update({
+      flow: { ...(st.flow || {}), nextAttemptAt: at }, status: 'retry_scheduled', next_action_at: at,
+      status_detail: `${note} — next call ${fmtLocal(at, st.time_zone)} (after a fresh recheck)`, updated_at: nowIso,
+    }).eq('student_id', r.student_id);
+  }
+}
+
+/** Live-calls details for queued / in-progress automated calls, by lead id. */
+async function liveDetails(leadIds) {
+  if (!leadIds.length) return new Map();
+  const { data } = await supabase.from('prep365_automation_calls')
+    .select('lead_id, recipient_name, recipient_type, mode, stage, reason_codes, outcome, phone')
+    .in('lead_id', leadIds.map(String)).order('queued_at', { ascending: false }).limit(500);
+  const m = new Map();
+  for (const r of data || []) if (!m.has(String(r.lead_id))) m.set(String(r.lead_id), {
+    name: r.recipient_name, recipientType: r.recipient_type, mode: r.mode, stage: r.stage,
+    stageLabel: STAGE_LABELS[r.stage] || r.stage, reasons: (r.reason_codes || []).map(c => REASON_LABELS[c] || c),
+  });
+  return m;
+}
+
+/**
  * The provider refused to place a call (it never rang — e.g. account blocked).
  * Recorded as failed; it does NOT count as an attempt, and is retried after 30 min.
  */
@@ -861,12 +929,13 @@ async function onCallTerminal(lead, attempt, info = {}) {
       duration_seconds: dur, ended_at: ended.toISOString(), updated_at: ended.toISOString(),
       answered_at: outcome === 'completed' ? (attempt?.answeredAt || new Date(ended - dur * 1000).toISOString()) : null,
       answered_by: machine ? 'voicemail' : outcome === 'completed' ? 'human' : 'unknown',
-      recording_url: attempt?.recordingUrl || null,
+      recording_url: row.recording_url || attempt?.recordingUrl || null,   // keep a stored copy if it arrived first
       failure_reason: outcome === 'failed' ? (attempt?.error || raw || 'failed') : (machine ? 'voicemail' : null),
       started_at: row.started_at || attempt?.startTime || null,
       // Give the call flow ~90 s to save the transcript / summary / recording, then sync.
       sync_status: callId ? 'pending' : 'skipped', sync_next_at: new Date(ended.getTime() + 90000).toISOString(), sync_attempts: 0,
     };
+    Object.assign(patch, await announcementRecord(lead, outcome, machine));
     // Follow-up plan for this call (also shown in Prep365).
     let settings = null;
     if (row.mode !== 'manual') settings = await getSettings();
@@ -880,11 +949,37 @@ async function onCallTerminal(lead, attempt, info = {}) {
   }
 }
 
+/**
+ * One-way announcement calls have no conversation: the transcript is the
+ * reminder Annie read, and the summary says what it covered.
+ */
+async function announcementRecord(lead, outcome, machine) {
+  try {
+    const reg = require('../campaigns/registry');
+    let l = lead;
+    if (!l?.qualification) {
+      const { data } = await supabase.from('leads').select('id, full_name, phone, qualification').eq('id', String(lead.id || lead._id)).maybeSingle();
+      l = data ? { fullName: data.full_name, phone: data.phone, qualification: data.qualification } : null;
+    }
+    if (!l || !reg.isPrep365Announcement(l)) return {};
+    const a = reg.prep365Announcement(l);
+    const delivered = outcome === 'completed' && !machine;
+    return {
+      transcript: delivered ? `Annie: ${a.text}` : '',
+      ai_summary: delivered ? `One-way reminder delivered${a.followUp ? ' (follow-up)' : ''}: ${a.points.join('; ')}.`
+        : machine ? 'Reached voicemail — the reminder was not delivered to the student.'
+        : outcome === 'no_answer' ? 'No answer — reminder not delivered.' : 'Call failed — reminder not delivered.',
+      key_points: a.points,
+      response: delivered ? 'One-way announcement — no reply requested.' : '',
+      issues: [],
+    };
+  } catch { return {}; }
+}
+
 function followUpFor(row, outcome, settings, now) {
   const T = timers(settings);
   if (row.recipient_type === 'student') {
-    const second = row.stage === 'student_second';
-    if (outcome !== 'completed' && !second) return { follow_up_required: true, follow_up_type: 'student_retry', next_follow_up_at: new Date(now.getTime() + T.retryMs).toISOString() };
+    if (outcome !== 'completed') return { follow_up_required: true, follow_up_type: 'student_retry', next_follow_up_at: T.retryAt(row.phone, now).toISOString() };
     return { follow_up_required: true, follow_up_type: 'progress_recheck', next_follow_up_at: new Date(now.getTime() + T.recheckMs).toISOString() };
   }
   if (outcome === 'completed') return { follow_up_required: true, follow_up_type: 'progress_recheck', next_follow_up_at: new Date(now.getTime() + T.recheckMs).toISOString() };
@@ -901,17 +996,17 @@ async function advanceCycle(row, outcome, settings, now) {
     if (!st || !st.flow) return;
     const flow = { ...st.flow, called: true, lastOutcome: outcome, lastCallAt: nowIso, roundAttempts: (st.flow.roundAttempts || 0) + 1 };
     const patch = { flow, last_called_at: nowIso, updated_at: nowIso, status: 'called' };
-    if (outcome === 'completed' || flow.roundAttempts >= settings.studentAttemptsPerDay) {
+    if (outcome === 'completed') {
       flow.rounds = (flow.rounds || 0) + 1; flow.nextAttemptAt = null;
       patch.stage = 'monitoring';
       patch.recheck_at = new Date(now.getTime() + T.recheckMs).toISOString();
       patch.next_action_at = patch.recheck_at;
       patch.status_detail = `Student call ${label} — progress recheck ${fmtLocal(patch.recheck_at)}`;
     } else {
-      flow.nextAttemptAt = new Date(now.getTime() + T.retryMs).toISOString();
+      flow.nextAttemptAt = T.retryAt(row.phone, now).toISOString();
       patch.next_action_at = flow.nextAttemptAt;
       patch.status = 'retry_scheduled';
-      patch.status_detail = `No answer — 2nd attempt at ${fmtLocal(flow.nextAttemptAt, row.time_zone)}`;
+      patch.status_detail = `${outcome === 'failed' ? 'Call failed' : 'No answer'} — next call ${fmtLocal(flow.nextAttemptAt, row.time_zone)} (after a fresh recheck)`;
     }
     await supabase.from('prep365_automation_students').update(patch).eq('student_id', row.student_id);
     return;
@@ -1033,10 +1128,31 @@ async function onRecording(callId, url) {
   const { data } = await supabase.from('prep365_automation_calls').select('id, sync_status').eq('telnyx_call_id', callId).limit(1);
   const row = data && data[0];
   if (!row) return;
+  // Telnyx links expire after ~10 minutes: keep our own copy and hand out a permanent link.
+  const stored = await storeRecording(row.id, url).catch(e => { logger.warn('[P365-AUTO] recording copy failed: ' + e.message); return null; });
   await supabase.from('prep365_automation_calls').update({
-    recording_url: url, updated_at: new Date().toISOString(),
+    recording_url: stored || url, updated_at: new Date().toISOString(),
     ...(row.sync_status === 'synced' || row.sync_status === 'failed' ? { sync_status: 'pending', sync_next_at: new Date().toISOString(), sync_attempts: 0 } : {}),
   }).eq('id', row.id);
+}
+
+const recordingPath = id => `prep365-calls/${id}.mp3`;
+/** Download the Telnyx recording now (its link is short-lived) into private storage. Returns the permanent link. */
+async function storeRecording(id, url) {
+  const axios = require('axios');
+  const cfg = require('../config');
+  const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 60000 });
+  const { error } = await supabase.storage.from(cfg.supabaseStorage.bucket)
+    .upload(recordingPath(id), Buffer.from(res.data), { contentType: 'audio/mpeg', upsert: true });
+  if (error) throw new Error(error.message);
+  return `${String(cfg.server.baseUrl || '').replace(/\/$/, '')}/api/prep365/automation/calls/${id}/recording`;
+}
+/** The stored recording for one call record (stream), or null. */
+async function getRecording(id) {
+  const cfg = require('../config');
+  const { data, error } = await supabase.storage.from(cfg.supabaseStorage.bucket).download(recordingPath(id));
+  if (error || !data) return null;
+  return Buffer.from(await data.arrayBuffer());
 }
 
 // ── Call requests from Prep365 (event IDs) ──────────────────────────────────
@@ -1407,7 +1523,7 @@ async function getStatus() {
     },
     audit: (auditRows.data || []).map(a => ({ action: a.action, details: a.details, by: a.actor_email, at: a.created_at })),
     reasonLabels: REASON_LABELS,
-    categories: ALL_REASONS.map(code => ({ code, label: REASON_LABELS[code] })),
+    categories: ALL_REASONS.map(code => ({ code, label: REASON_LABELS[code], automated: R.AUTOMATED_CATEGORIES.includes(code) })),
     stageLabels: STAGE_LABELS,
   };
 }
@@ -1437,7 +1553,8 @@ function stop() { if (timer) clearInterval(timer); if (syncTimer) clearInterval(
 
 module.exports = {
   RUN_SOURCE, ALL_REASONS, REASON_LABELS, AUDIENCES, STAGE_LABELS,
-  getSettings, updateSettings, runOnce, getStatus, checkBeforeDial, onCancelled, onDialFailed, onCallTerminal, reconcileQueued,
+  getSettings, updateSettings, runOnce, getStatus, checkBeforeDial, onCancelled, onAdminStop, liveDetails, onDialFailed, onCallTerminal, reconcileQueued,
   receiveRequest, getResults, getCallHistory, getCall, syncPending, retrySync, toRecord, signatureOf,
-  recordManualCall, attachLead, cancelManual, onRecording, start, stop,
+  recordManualCall, attachLead, cancelManual, onRecording, getRecording, start, stop,
+  _internal: { toSettings, timers, followUpFor, announcementRecord },   // offline tests only
 };
