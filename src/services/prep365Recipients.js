@@ -40,7 +40,8 @@ const CATEGORY_LABELS = {
 // Only these categories may trigger AUTOMATED calls (missed daily / weekly topics,
 // Custom Prep incomplete / behind schedule). The others stay visible on the
 // dashboard but never start automated calls or follow-ups.
-const AUTOMATED_CATEGORIES = ['MISSED_DAILY_TOPICS', 'MISSED_WEEKLY_TOPICS', 'CUSTOM_PREP_INCOMPLETE', 'CUSTOM_PREP_BEHIND_SCHEDULE'];
+// Every category can be automated: whatever the admin ticks is called (as a one-way announcement).
+const AUTOMATED_CATEGORIES = [...CATEGORIES];
 // Old saved selections used Prep365's broad code for both Custom Prep cases.
 const LEGACY_CATEGORIES = { CUSTOM_PREP_BEHIND: ['CUSTOM_PREP_INCOMPLETE', 'CUSTOM_PREP_BEHIND_SCHEDULE'] };
 function normaliseCategories(list) {

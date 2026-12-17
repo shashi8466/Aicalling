@@ -328,7 +328,8 @@ function prep365StudentScript(lead) {
 // Automated Prep365 student calls are announcements: Annie reads ONE reminder
 // covering every pending item in the selected categories, then hangs up. No
 // questions, no identity check, no waiting for a reply.
-const ANNOUNCE_CATS = ['MISSED_DAILY_TOPICS', 'MISSED_WEEKLY_TOPICS', 'MISSED_ASSIGNED_TOPICS', 'CUSTOM_PREP_INCOMPLETE', 'CUSTOM_PREP_BEHIND_SCHEDULE'];
+const ANNOUNCE_CATS = ['MISSED_DAILY_TOPICS', 'MISSED_WEEKLY_TOPICS', 'MISSED_ASSIGNED_TOPICS', 'CUSTOM_PREP_INCOMPLETE', 'CUSTOM_PREP_BEHIND_SCHEDULE',
+  'DAILY_TEST_NOT_ATTEMPTED', 'WEEKLY_TEST_NOT_ATTEMPTED', 'NO_RECENT_TESTS', 'INACTIVE', 'DECLINING_PERFORMANCE'];
 
 /** True for an automated (Test / Production) call to a STUDENT. Manual and parent calls stay interactive. */
 function isPrep365Announcement(lead) {
@@ -375,14 +376,37 @@ function prep365Announcement(lead) {
       points.push(`Custom Prep behind schedule: ${p.planName || 'plan'} ${Math.round(p.percentComplete)}% done vs ~${Math.round(p.expectedPercentByNow)}% expected`);
     }
   }
+  const act = snap.activity || {}, tests = snap.tests || {};
+  const daysSince = iso => (iso ? Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86400000)) : null);
+  if (focus.has('DAILY_TEST_NOT_ATTEMPTED')) { sentences.push('You have not attempted your daily test yet.'); points.push('Daily test not attempted'); }
+  if (focus.has('WEEKLY_TEST_NOT_ATTEMPTED')) { sentences.push('You have not attempted your weekly test yet.'); points.push('Weekly test not attempted'); }
+  if (focus.has('NO_RECENT_TESTS')) {
+    const d = act.daysSinceLastTest ?? daysSince(tests.lastTestAt);
+    sentences.push(d ? `You have not taken a practice test in the last ${d} days.` : 'You have not taken a practice test recently.');
+    points.push(d ? `No practice test in ${d} days` : 'No recent practice tests');
+  }
+  if (focus.has('INACTIVE')) {
+    const d = act.daysInactive ?? daysSince(act.lastLoginAt);
+    sentences.push(d ? `You have not logged in to Prep365 for ${d} days.` : 'You have not logged in to Prep365 recently.');
+    points.push(d ? `Not logged in for ${d} days` : 'Inactive on Prep365');
+  }
+  if (focus.has('DECLINING_PERFORMANCE')) {
+    const tr = tests.trend || {};
+    const drop = tr.previousAvg != null && tr.recentAvg != null && tr.recentAvg < tr.previousAvg;
+    sentences.push(drop ? `Your recent test scores have dropped, from about ${pct(tr.previousAvg)} to about ${pct(tr.recentAvg)}, so some extra practice will help.` : 'Your recent test scores have dropped a little, so some extra practice will help.');
+    points.push(drop ? `Test scores dropped ~${Math.round(tr.previousAvg)}% → ~${Math.round(tr.recentAvg)}%` : 'Declining test scores');
+  }
   if (!sentences.length) sentences.push('Some of your assigned activities are not completed yet.');
   const followUp = (q.prep365Automation?.round || 0) > 0;
+  const assigned = ['MISSED_DAILY_TOPICS', 'MISSED_WEEKLY_TOPICS', 'MISSED_ASSIGNED_TOPICS', 'CUSTOM_PREP_INCOMPLETE', 'CUSTOM_PREP_BEHIND_SCHEDULE'].some(c => focus.has(c));
   const hasTopics = daily.length || weekly.length;
   const text = [
     `Hello ${first}! This is Annie, your AI assistant from ${BRAND}.`,
-    followUp
-      ? "I'm following up because some of your assigned activities in Prep365 are still pending."
-      : "I'm calling because we noticed that some of your assigned activities in Prep365 are still pending.",
+    assigned
+      ? (followUp
+        ? "I'm following up because some of your assigned activities in Prep365 are still pending."
+        : "I'm calling because we noticed that some of your assigned activities in Prep365 are still pending.")
+      : (followUp ? "I'm following up with a quick reminder about your Prep365 preparation." : "I'm calling with a quick reminder about your Prep365 preparation."),
     ...sentences,
     'Please log in to your Prep365 account and complete these activities according to your preparation schedule.',
     hasTopics ? 'Staying consistent with your daily and weekly preparation will help you stay on track.' : 'Staying consistent with your preparation is important for your progress.',
