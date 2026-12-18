@@ -1759,19 +1759,42 @@ router.post('/prep365/automation/run', requireAdminRole, async (req, res) => {
  * Built on the server from the synced list (same rules the automation uses):
  * parents are linked to students only as Prep365 lists them.
  */
+/**
+ * ?scope=test (admin) — the Test Mode selection list: EVERY Prep365 student, also
+ * active / no-issue / newly registered ones (Prep365 /candidates?all=true), with the
+ * registration date and whether each is on the Test list. &refresh=1 re-fetches now.
+ * Without scope: Prep365's attention feed (unchanged).
+ */
 router.get('/prep365/recipients', async (req, res) => {
   try {
     const R = require('../services/prep365Recipients');
     const prep365Calling = require('../services/prep365Calling');
-    const store = await require('../services/prep365StudentStore').getStudents();
-    const [dnc, live] = await Promise.all([
-      prep365Calling.getDncPhones().catch(() => new Set()),
-      prep365Calling.getRecipientCallState(),
-    ]);
-    const { students, parents } = R.buildRecipients(store.students || [], dnc);
-    const now = Date.now();
-    const view = rec => ({ ...R.toView(rec, now), call: live.get(rec.key) || null });
-    res.json({ students: students.map(view), parents: parents.map(view), syncedAt: store.syncedAt || store.updatedAt || null });
+    const testScope = req.query.scope === 'test';
+    if (testScope) return requireAdminRole(req, res, () => sendRecipients().catch(e => res.status(500).json({ error: e.message })));
+    return await sendRecipients();
+    async function sendRecipients() {
+      const store = testScope
+        ? await require('../services/prep365Service').fetchAllStudents({ force: req.query.refresh === '1' })
+        : await require('../services/prep365StudentStore').getStudents();
+      const [dnc, live, settings] = await Promise.all([
+        prep365Calling.getDncPhones().catch(() => new Set()),
+        prep365Calling.getRecipientCallState(),
+        testScope ? require('../services/prep365Automation').getSettings().catch(() => null) : null,
+      ]);
+      const { students, parents } = R.buildRecipients(store.students || [], dnc);
+      const now = Date.now();
+      const onList = new Set(settings?.selectedRecipients || []);
+      const view = rec => {
+        const v = { ...R.toView(rec, now), call: live.get(rec.key) || null };
+        if (testScope) {
+          v.onTestList = onList.has(rec.key);
+          if (rec.type === 'student') v.joinedAt = rec.children[0]?.student?.joinedAt || null;
+          v.needsAttention = settings ? R.childrenNeedingAttention(rec, settings.enabledReasons).length > 0 : null;
+        }
+        return v;
+      };
+      res.json({ scope: testScope ? 'test' : 'attention', students: students.map(view), parents: parents.map(view), syncedAt: store.syncedAt || store.updatedAt || null });
+    }
   } catch (e) {
     logger.error('prep365 recipients: ' + e.message);
     res.status(500).json({ error: e.message });

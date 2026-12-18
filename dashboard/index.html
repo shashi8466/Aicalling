@@ -2268,6 +2268,16 @@
       background: var(--brand);
     }
 
+    /* Warnings had no background: white text on a see-through box showed as an empty white bar */
+    .toast.warning, .toast.warn {
+      background: #B45309;
+    }
+
+    /* Any other kind: readable dark default instead of a see-through box */
+    .toast:not(.success):not(.error):not(.info):not(.warning):not(.warn) {
+      background: #1E293B;
+    }
+
     .loading {
       text-align: center;
       padding: 40px;
@@ -4431,6 +4441,117 @@
     .p365-chip.active .p365-chip-n { background: rgba(255,255,255,.22); color: #FFFFFF; }
     .p365-breakdown { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 10px; font-size: 12.5px; color: #475569; }
 
+    /* ─── App shell, 769–1024px: the sidebar is a slide-in drawer (it was hidden but still took 256px) ─── */
+    @media (max-width: 1024px) {
+      .sidebar { position: fixed !important; left: 0 !important; top: 0 !important; bottom: 0 !important; transform: translateX(-100%) !important; z-index: 1000 !important; }
+      .sidebar.open { transform: translateX(0) !important; box-shadow: 0 20px 25px -5px rgba(0,0,0,.15) !important; }
+    }
+    /* Header: never run off the right edge */
+    .header { gap: 8px; min-width: 0; }
+    .header .status-pill { white-space: nowrap; }
+    @media (max-width: 1100px) {
+      .header .toolbar { flex-wrap: wrap !important; flex-shrink: 1 !important; justify-content: flex-end; min-width: 0; }
+    }
+    .header .header-logo { min-width: 0; }
+
+    /* ─── Student Check-ins: tabbed layout ─── */
+    .main:has(#view-prep365.active) .header .toolbar > .btn { display: none !important; }
+    .p365-page { min-width: 0; }
+    .p365-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 18px; }
+    .p365-head-title { min-width: 0; }
+    .p365-head-title .an-sub { margin: 4px 0 0; }
+    .p365-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .p365-more { position: relative; }
+    .p365-more-menu { display: none; position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; min-width: 220px; background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; box-shadow: 0 12px 28px rgba(15,23,42,.14); padding: 6px; }
+    .p365-more.open .p365-more-menu { display: block; }
+    .p365-more-menu button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0; padding: 9px 10px; border-radius: 8px; font: inherit; font-size: 13.5px; color: #0F172A; cursor: pointer; }
+    .p365-more-menu button:hover, .p365-more-menu button:focus-visible { background: #F1F5F9; outline: none; }
+    .p365-more-sep { height: 1px; background: #E2E8F0; margin: 4px 2px; }
+    .p365-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 5px; background: #F1F5F9; border-radius: 12px; margin-bottom: 20px; }
+    .p365-tab { appearance: none; border: 0; background: transparent; padding: 8px 16px; border-radius: 9px; font: inherit; font-size: 14px; font-weight: 600; color: #475569; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+    .p365-tab:hover { color: #0F172A; background: rgba(255,255,255,.6); }
+    .p365-tab[aria-selected="true"] { background: #fff; color: #4338CA; box-shadow: 0 1px 3px rgba(15,23,42,.12); }
+    .p365-tab:focus-visible { outline: 2px solid #A5B4FC; outline-offset: 1px; }
+    .p365-pane { display: none; min-width: 0; }
+    .p365-pane.on { display: block; }
+    .p365-card { background: #fff; border: 1px solid #E2E8F0; border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; min-width: 0; }
+    .p365-card-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    .p365-card-h h3, .p365-table-head h3 { margin: 0; font-size: 15px; font-weight: 700; color: #0F172A; }
+    .p365-card-h p { margin: 3px 0 0; font-size: 12.5px; color: #64748B; line-height: 1.5; }
+    .p365-table-card { border-radius: 14px !important; }
+    .p365-table-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; padding: 16px 18px 12px; border-bottom: 1px solid #E5E7EB; }
+    .p365-table-head .p365-aud-note { margin: 3px 0 0; font-size: 12.5px; line-height: 1.5; }
+    .p365-seg { display: inline-flex; background: #F1F5F9; border-radius: 10px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+    .p365-seg button { appearance: none; border: 0; background: transparent; padding: 6px 14px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; color: #475569; cursor: pointer; white-space: nowrap; }
+    .p365-seg button[aria-pressed="true"] { background: #fff; color: #4338CA; box-shadow: 0 1px 2px rgba(15,23,42,.12); }
+    .p365-bulkbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 18px; background: #F8FAFC; border-bottom: 1px solid #E5E7EB; }
+    .p365-bulkbar.on { background: #EEF2FF; border-bottom-color: #C7D2FE; }
+    /* Test Mode selection list. (.card has display:block !important elsewhere, so hide with a more specific rule.) */
+    .card.p365-hide { display: none !important; }
+    .p365-tp-filters { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 18px; border-bottom: 1px solid #E5E7EB; }
+    .p365-tp-filters input { flex: 1 1 260px; min-width: 0; }
+    .p365-tp-filters select { flex: 0 1 240px; width: auto; height: auto; }
+    .p365-tp-table td { vertical-align: top; }
+    .p365-tp-table tr.p365-tp-on td { background: #FAF5FF; }
+    .p365-tp-pbtn { padding: 2px 8px !important; font-size: 11px !important; margin-top: 2px; }
+    .p365-tp-foot { padding: 10px 18px; font-size: 12px; color: #64748B; border-top: 1px solid #E5E7EB; }
+    @media (max-width: 640px) { .p365-tp-filters, .p365-tp-foot { padding-left: 14px; padding-right: 14px; } }
+    .p365-bulk-info { font-size: 13px; font-weight: 600; color: #64748B; margin-right: 4px; }
+    .p365-bulkbar.on .p365-bulk-info { color: #3730A3; font-weight: 700; }
+    .p365-scroll { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
+    .p365-scroll table { min-width: 900px; }
+    #p365HistCard .p365-hist-filters { padding: 12px 18px 0; }
+    #p365HistCard .p365-hist-more { display: none; padding-top: 8px; }
+    #p365HistCard .p365-hist-more.on { display: flex; }
+    #p365HistCard .p365-scroll { border-top: 1px solid #E5E7EB; margin-top: 12px; }
+    .p365-hist-filters select, .p365-hist-filters input { max-width: 100%; }
+    .p365-stat-groups { display: grid; gap: 18px; }
+    .p365-stat-group h4 { margin: 0 0 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #64748B; }
+    .p365-stat-group .p365-auto-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 0; }
+    .p365-stat-group .p365-auto-stat { min-width: 0; }
+    .p365-stat-group .p365-auto-stat span { overflow-wrap: anywhere; }
+    .p365-pane .p365-cycle { margin-top: 0; }
+    .p365-pane .p365-auto { border: 1px solid #DDD6FE; border-left: 4px solid #7C3AED; }
+    .p365-pane .p365-auto.prod { border-color: #A7F3D0; border-left-color: #059669; }
+    .p365-pane .p365-cats { margin-top: 0; border: 0; padding: 0; background: transparent; }
+    .p365-pane .p365-cats-head b { font-size: 15px; color: #0F172A; }
+    .p365-pane .p365-follow { margin-top: 0; border: 0; padding: 0; background: transparent; }
+    .p365-pane .p365-follow summary { display: none; }
+    .p365-pane .p365-auto-actions { margin-top: 0; }
+    .p365-pane .p365-live { border: 1px solid #E2E8F0; background: #fff; padding: 18px 20px; }
+    .p365-pane .p365-live-head { flex-wrap: wrap; }
+    .p365-pane .p365-live-head b { font-size: 15px; }
+    .p365-pane .p365-live-row { flex-wrap: wrap; }
+    /* fixes from the screenshot pass */
+    .p365-head-title { flex: 1 1 420px; }
+    .p365-head-actions { flex: 0 0 auto; }
+    #view-prep365 .prep365-kpi-card .kpi-label { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
+    #view-prep365 .p365-hist-filters { align-items: center; }
+    #view-prep365 .p365-hist-filters select, #view-prep365 .p365-hist-filters input[type="date"] { width: auto !important; flex: 0 1 auto; height: 36px; min-width: 0; }
+    #view-prep365 .p365-hist-filters input[type="text"] { width: auto !important; flex: 1 1 240px; min-width: 200px; height: 36px; }
+    #view-prep365 .p365-aud-sel { white-space: nowrap; flex-wrap: wrap; }
+    #view-prep365 .p365-aud-sel select { height: auto !important; min-height: 36px; padding: 6px 30px 6px 10px !important; line-height: 1.3; max-width: 100%; width: auto !important; }
+    #view-prep365 .p365-auto-ctrl { row-gap: 10px; }
+    #view-prep365 .p365-follow-grid { gap: 14px 24px; }
+    #view-prep365 .p365-follow-grid > label { min-width: 170px; }
+    #view-prep365 .prep365-filter-bar select { width: auto !important; }
+    @media (max-width: 480px) {
+      .header #headerUserShort { display: none; }
+      .header .status-pill { white-space: nowrap; font-size: 11px; }
+      #view-prep365 .p365-aud-sel { white-space: normal; width: 100%; }
+      #view-prep365 .p365-aud-sel select { width: 100% !important; }
+      #view-prep365 .p365-hist-filters select { flex: 1 1 140px; }
+      #view-prep365 .p365-hist-filters input[type="text"] { min-width: 0; }
+    }
+    @media (max-width: 760px) {
+      .p365-card, .p365-pane .p365-live { padding: 14px; }
+      .p365-table-head, .p365-bulkbar { padding-left: 14px; padding-right: 14px; }
+      #p365HistCard .p365-hist-filters { padding-left: 14px; padding-right: 14px; }
+      .p365-tab { padding: 7px 11px; font-size: 13px; }
+      .p365-cycle-arrow { display: none; }
+      .p365-hist-filters input[type="text"] { min-width: 0; flex: 1 1 100%; }
+      .p365-more-menu { right: auto; left: 0; }
+    }
     /* ─── Counselor row actions: readable on white (were dark-theme pastel text) ─── */
     .c-actions { flex-wrap: nowrap !important; }
     .c-btn { white-space: nowrap !important; padding: 6px 10px !important; font-size: 12px !important; border: 1px solid transparent !important; }
@@ -5608,147 +5729,93 @@
 
         <!-- ─── PREP365 RETENTION CHECK-INS ─── -->
         <section class="view" id="view-prep365">
-          <div class="an-page">
+          <div class="an-page p365-page">
             <!-- Test Mode Yellow Alert Banner -->
             <div id="prep365TestModeBanner" style="display:none;background:#FEF3C7;border:1px solid #FCD34D;color:#92400E;padding:12px 18px;border-radius:10px;margin-bottom:16px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:10px">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#D97706"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
               <span>Prep365 reports test mode, but this app manages its own calling: any student with a valid phone number who has not opted out can be called.</span>
             </div>
 
-            <!-- Top bar -->
-            <div class="prep365-topbar">
-              <div class="prep365-title-area">
+            <!-- Header -->
+            <div class="p365-head">
+              <div class="p365-head-title">
                 <div class="prep365-title-row">
                   <h2 class="an-title" style="display:flex;align-items:center;gap:10px"><svg class="fi" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:12px;flex-shrink:0"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg> Student Check-ins</h2>
                   <span id="prep365ModeBadge" class="badge chip-amber">DRY RUN (no calls)</span>
                 </div>
                 <p class="an-sub" id="prep365LastSyncInfo">Last sync: Checking…</p>
               </div>
-              <div class="filter-controls" style="align-items:center;flex-wrap:wrap;gap:8px">
-                <button type="button" class="btn btn-secondary btn-sm" onclick="loadPrep365Checkins(true).then(() => { if(typeof toast==='function') toast('Refreshed from Prep365', 'success'); })" class="btn btn-secondary btn-sm"><svg class="fi" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg> Refresh</button>
-                <button type="button" class="btn btn-primary btn-sm" onclick="triggerPrep365ManualSync()" class="btn btn-primary btn-sm"><svg class="fi" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg> Sync from Prep365</button>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="openPrep365GoogleSheet()" class="btn btn-secondary btn-sm"><svg class="fi" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg> Open Google Sheet</button>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="downloadPrep365Excel()" class="btn btn-secondary btn-sm"><svg class="fi" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg> Download Excel</button>
-                <button type="button" id="btnPrep365BulkCall" class="btn btn-primary btn-sm" style="display:none;background:#10B981;border-color:#10B981" onclick="openPrep365BulkCallModal()" class="btn btn-primary btn-sm" style="display:none;background:#2563EB;border-color:#2563EB"><svg class="fi" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg> Call selected (0)</button>
-                <button type="button" id="p365ClearSelBtn" class="btn btn-secondary btn-sm" style="display:none !important" onclick="togglePrep365SelectAll(false)">Clear selection</button>
+              <div class="p365-head-actions">
+                <button type="button" class="btn btn-primary btn-sm" onclick="triggerPrep365ManualSync()"><svg class="fi" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg> Sync from Prep365</button>
+                <div class="p365-more" id="p365More">
+                  <button type="button" class="btn btn-secondary btn-sm" aria-haspopup="true" aria-expanded="false" id="p365MoreBtn" onclick="p365ToggleMore(event)">More actions <span aria-hidden="true">▾</span></button>
+                  <div class="p365-more-menu" id="p365MoreMenu" role="menu">
+                    <button type="button" role="menuitem" onclick="p365CloseMore();loadPrep365Checkins(true).then(() => { if(typeof toast==='function') toast('Refreshed from Prep365', 'success'); })"><svg class="fi" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg> Refresh students</button>
+                    <button type="button" role="menuitem" onclick="p365CloseMore();refreshAll()">↻ Refresh all data</button>
+                    <button type="button" role="menuitem" onclick="p365CloseMore();syncPrep365Now()" title="Fetch candidate students from Prep365">⟳ Sync Prep365</button>
+                    <button type="button" role="menuitem" onclick="p365CloseMore();pollNow()">⚡ Poll Sheets Now</button>
+                    <div class="p365-more-sep"></div>
+                    <button type="button" role="menuitem" onclick="p365CloseMore();openPrep365GoogleSheet()"><svg class="fi" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg> Open Google Sheet</button>
+                    <button type="button" role="menuitem" onclick="p365CloseMore();downloadPrep365Excel()"><svg class="fi" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg> Download Excel</button>
+                    <button type="button" role="menuitem" onclick="p365CloseMore();exportLeads()">⬇ Export CSV</button>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <!-- Audience: two buttons. None active = the original combined student + parent view. -->
-            <div class="p365-aud" role="group" aria-label="Show recipients">
-              <button type="button" class="p365-aud-btn" id="p365AudStudents" aria-pressed="false" onclick="setPrep365Audience('students')">🎓 Students</button>
-              <button type="button" class="p365-aud-btn" id="p365AudParents" aria-pressed="false" onclick="setPrep365Audience('parents')">👪 Parents</button>
-              <button type="button" class="p365-aud-btn p365-live-btn admin-only-auto" id="p365LiveBtn" aria-pressed="false" onclick="togglePrep365Live()"><span class="p365-live-dot" id="p365LiveDot"></span> Live calls <span id="p365LiveCount" class="p365-live-count"></span></button>
-              <span class="p365-aud-note" id="p365AudNote">Showing the combined student &amp; parent view. Click <b>Students</b> or <b>Parents</b> to see and call only that group.</span>
+            <!-- Tabs -->
+            <div class="p365-tabs" role="tablist" aria-label="Student Check-ins sections">
+              <button type="button" class="p365-tab" role="tab" data-tab="overview" onclick="p365Tab('overview')">Overview</button>
+              <button type="button" class="p365-tab" role="tab" data-tab="students" onclick="p365Tab('students')">Students</button>
+              <button type="button" class="p365-tab" role="tab" data-tab="parents" onclick="p365Tab('parents')">Parents</button>
+              <button type="button" class="p365-tab" role="tab" data-tab="automation" onclick="p365Tab('automation')">Automation</button>
+              <button type="button" class="p365-tab" role="tab" data-tab="history" onclick="p365Tab('history')">Call history</button>
+              <button type="button" class="p365-tab admin-only-auto" role="tab" data-tab="live" onclick="p365Tab('live')"><span class="p365-live-dot" id="p365LiveDot"></span> Live calls <span id="p365LiveCount" class="p365-live-count"></span></button>
             </div>
+            <!-- Kept for the existing audience logic (state only; the tabs are the visible control) -->
+            <div hidden><button type="button" id="p365AudStudents" aria-pressed="false"></button><button type="button" id="p365AudParents" aria-pressed="false"></button></div>
 
-            <!-- Live calls: what is dialing now, who is next, what just finished (admin) -->
-            <div class="p365-live" id="p365LivePanel" style="display:none">
-              <div class="p365-live-head">
-                <div><b>Live calls</b> <span style="color:#64748B;font-size:12.5px">Calls go out one after another. Updates automatically.</span></div>
-                <div style="font-size:12px;color:#94A3B8" id="p365LiveUpdated"></div>
-              </div>
-              <div class="p365-live-sec"><div class="p365-live-title">Now calling</div><div id="p365LiveCurrent"></div></div>
-              <div class="p365-live-sec"><div class="p365-live-title">Up next <span id="p365LiveNextN" style="color:#64748B;font-weight:500"></span></div><div id="p365LiveNext"></div></div>
-              <div class="p365-live-sec"><div class="p365-live-title">Just finished</div><div id="p365LiveRecent"></div></div>
-            </div>
-
-            <!-- Automated AI calls: Test Mode (selected students) / Production (all eligible) -->
-            <div class="p365-auto" id="p365AutoPanel">
-              <div class="p365-auto-head">
-                <div>
-                  <div class="p365-auto-title">Automated AI calls <span id="p365AutoModePill" class="p365-mode-pill">Loading…</span> <span id="p365AutoDryPill" class="p365-mode-pill dry" style="display:none">DRY RUN</span></div>
-                  <div class="p365-auto-desc" id="p365AutoDesc"></div>
-                </div>
-                <div class="p365-auto-ctrl admin-only-auto">
-                  <label class="p365-switch" title="Test Mode: only students on the Test list are called automatically">
-                    <input type="checkbox" id="p365TestModeToggle" onchange="setPrep365TestMode(this.checked)">
-                    <span class="p365-switch-track"><span class="p365-switch-knob"></span></span>
-                    <span class="p365-switch-label">Test Mode</span>
-                  </label>
-                  <label class="p365-aud-sel" title="Who Production Mode calls automatically">Production calls
-                    <select id="p365AudienceSel" onchange="setPrep365AutoAudience(this.value)">
-                      <option value="students">Students only</option>
-                      <option value="both">Students, then parent if no progress</option>
-                      <option value="parents">Parents only</option>
-                    </select>
-                  </label>
-                  <button type="button" class="btn btn-secondary btn-sm" id="p365AutoRunBtn" onclick="runPrep365AutomationNow()">▶ Run check now</button>
-                </div>
-              </div>
-              <div class="p365-cycle" id="p365Cycle"></div>
-              <div class="p365-auto-stats" id="p365AutoStats"></div>
-              <div class="p365-cats admin-only-auto" id="p365CatBox">
-                <div class="p365-cats-head">
-                  <b>Automation categories</b><span id="p365CatSummary" style="color:#64748B"></span>
-                  <span style="margin-left:auto;display:flex;gap:6px">
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="setPrep365CatAll(true)">Select all</button>
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="setPrep365CatAll(false)">Clear</button>
-                    <button type="button" class="btn btn-primary btn-sm" id="p365CatSaveBtn" onclick="savePrep365Categories()">Save categories</button>
-                  </span>
-                </div>
-                <div class="p365-cats-grid" id="p365CatGrid"></div>
-                <div style="font-size:11.5px;color:#64748B;margin-top:6px">Only students matching at least one ticked category get automated calls, retries and rechecks (a student matching several is called once). A linked parent is called only if the student is still behind after the progress recheck, and hears only about the ticked activities. Each student is rechecked against the latest Prep365 data before every call. Nothing ticked = no automated calls. Numbers = students matching now.</div>
-              </div>
-              <details class="p365-follow admin-only-auto" id="p365FollowSettings">
-                <summary>Follow-up settings</summary>
-                <div class="p365-follow-grid">
-                  <input type="hidden" id="p365SetRetry"><label>No answer <span style="font-weight:600">→ next local day</span><small>max one automated call per student per day (fixed)</small></label>
-                  <label>Progress recheck after <span><input type="number" id="p365SetRecheck" min="24" max="96" step="12"> h</span><small>after the student / parent call (24–96)</small></label>
-                  <label>Parent calls per escalation <span><input type="number" id="p365SetParentMax" min="1" max="10"></span><small>then “needs counselor”</small></label>
-                  <label class="p365-fast" title="Test Mode only — retry after 3 min, recheck after 5 min, parent retry after 5 min">
-                    <span><input type="checkbox" id="p365SetFast"> Fast timers (Test Mode only)</span><small>3 min retry · 5 min recheck — to test the whole cycle quickly</small></label>
-                  <button type="button" class="btn btn-primary btn-sm" onclick="savePrep365FollowSettings()">Save</button>
-                </div>
-                <div style="font-size:11.5px;color:#64748B;margin-top:6px">Fixed rules: students max <b>2 attempts per local day</b> · parents <b>1 per local day</b> · calls only <b>8 AM – before 11 PM</b> US local time (DST-aware) and <b>8 AM – before 10 PM IST</b> for India.</div>
-              </details>
-              <div class="p365-auto-actions admin-only-auto" id="p365AutoActions">
-                <button type="button" class="btn btn-primary btn-sm" id="p365AddTestBtn" onclick="addCheckedToPrep365TestList()">＋ Add checked to Test list (0)</button>
-                <button type="button" class="btn btn-secondary btn-sm" id="p365RemoveTestBtn" onclick="removeCheckedFromPrep365TestList()">− Remove checked from Test list</button>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="showPrep365TestListOnly()">Show Test list</button>
-                <button type="button" class="btn btn-secondary btn-sm" style="color:#B91C1C" onclick="clearPrep365TestList()">Clear Test list</button>
-              </div>
-              <div class="p365-auto-meta" id="p365AutoMeta"></div>
-            </div>
-
-            <!-- Stat Cards: Row 1 Primary KPIs (Clickable) -->
-            <div class="prep365-kpi-grid" style="margin-bottom:12px">
-              <div class="prep365-kpi-card" onclick="setPrep365Filter('all')" style="cursor:pointer" title="Filter: All students needing attention">
+            <!-- ═══ Overview ═══ -->
+            <div class="p365-pane" data-pane="overview">
+              <div class="p365-card">
+                <div class="p365-card-h"><div><h3>Key numbers</h3><p>Click a number to open the matching students.</p></div></div>
+                <div class="prep365-kpi-grid" style="margin-bottom:0 !important">
+              <div class="prep365-kpi-card" onclick="setPrep365Filter('all');p365Tab('students')" style="cursor:pointer" title="Filter: All students needing attention">
                 <div class="card-icon-tile tile-blue"><svg class="fi" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg></div>
                 <div>
                   <div class="kpi-label">Needs Attention</div>
                   <div class="kpi-val" id="p365_needsAttention">0</div>
                 </div>
               </div>
-              <div class="prep365-kpi-card" onclick="setPrep365Filter('callable')" style="cursor:pointer" title="Filter: Callable students">
+              <div class="prep365-kpi-card" onclick="setPrep365Filter('callable');p365Tab('students')" style="cursor:pointer" title="Filter: Callable students">
                 <div class="card-icon-tile tile-purple"><svg class="fi" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path><path d="M15 3a6 6 0 0 1 6 6"></path></svg></div>
                 <div>
                   <div class="kpi-label">Callable</div>
                   <div class="kpi-val" id="p365_callable">0</div>
                 </div>
               </div>
-              <div class="prep365-kpi-card" onclick="setPrep365Filter('called_today')" style="cursor:pointer" title="Filter: Called today">
+              <div class="prep365-kpi-card" onclick="setPrep365Filter('called_today');p365Tab('students')" style="cursor:pointer" title="Filter: Called today">
                 <div class="card-icon-tile tile-blue"><svg class="fi" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg></div>
                 <div>
                   <div class="kpi-label">Called Today</div>
                   <div class="kpi-val" id="p365_calledToday">0</div>
                 </div>
               </div>
-              <div class="prep365-kpi-card" onclick="setPrep365Filter('completed')" style="cursor:pointer" title="Filter: Answered calls">
+              <div class="prep365-kpi-card" onclick="setPrep365Filter('completed');p365Tab('students')" style="cursor:pointer" title="Filter: Answered calls">
                 <div class="card-icon-tile tile-green"><svg class="fi" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
                 <div>
                   <div class="kpi-label">Answered</div>
                   <div class="kpi-val" id="p365_answered">0</div>
                 </div>
               </div>
-              <div class="prep365-kpi-card" onclick="setPrep365Filter('no_answer')" style="cursor:pointer" title="Filter: No answer calls">
+              <div class="prep365-kpi-card" onclick="setPrep365Filter('no_answer');p365Tab('students')" style="cursor:pointer" title="Filter: No answer calls">
                 <div class="card-icon-tile tile-amber"><svg class="fi" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg></div>
                 <div>
                   <div class="kpi-label">No Answer</div>
                   <div class="kpi-val" id="p365_noAnswer">0</div>
                 </div>
               </div>
-              <div class="prep365-kpi-card" onclick="setPrep365Filter('opted_out')" style="cursor:pointer" title="Filter: Opted out">
+              <div class="prep365-kpi-card" onclick="setPrep365Filter('opted_out');p365Tab('students')" style="cursor:pointer" title="Filter: Opted out">
                 <div class="card-icon-tile tile-slate"><svg class="fi" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg></div>
                 <div>
                   <div class="kpi-label">Opted Out</div>
@@ -5756,38 +5823,43 @@
                 </div>
               </div>
             </div>
-
-            <!-- Stat Cards: Row 2 byReason Breakdown (Clickable) -->
-            <div class="prep365-kpi-grid" style="grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));margin-bottom:16px">
-              <div class="prep365-kpi-card" onclick="setPrep365Filter('reason_INACTIVE')" style="cursor:pointer" title="Filter by Inactive 14+ days">
+              </div>
+              <div class="p365-card">
+                <div class="p365-card-h"><div><h3>Follow-up pipeline</h3><p>Where automated students are in the call → recheck cycle.</p></div></div>
+                <div class="p365-cycle" id="p365Cycle"></div>
+              </div>
+              <div class="p365-card">
+                <div class="p365-card-h"><div><h3>Flag reasons</h3><p>Why Prep365 flagged students. Click one to filter.</p></div></div>
+                <div class="prep365-kpi-grid" style="grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)) !important;margin-bottom:0 !important">
+              <div class="prep365-kpi-card" onclick="setPrep365Filter('reason_INACTIVE');p365Tab('students')" style="cursor:pointer" title="Filter by Inactive 14+ days">
                 <div class="card-icon-tile tile-slate"><svg class="fi" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></div>
                 <div>
                   <div class="kpi-label">Inactive (14d+)</div>
                   <div class="kpi-val" id="p365_reason_inactive" style="font-size:20px">0</div>
                 </div>
               </div>
-              <div class="prep365-kpi-card" onclick="setPrep365Filter('reason_NO_RECENT_TESTS')" style="cursor:pointer" title="Filter by No test in 7+ days">
+              <div class="prep365-kpi-card" onclick="setPrep365Filter('reason_NO_RECENT_TESTS');p365Tab('students')" style="cursor:pointer" title="Filter by No test in 7+ days">
                 <div class="card-icon-tile tile-rose"><svg class="fi" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg></div>
                 <div>
                   <div class="kpi-label">No Recent Tests</div>
                   <div class="kpi-val" id="p365_reason_no_recent_tests" style="font-size:20px">0</div>
                 </div>
               </div>
-              <div class="prep365-kpi-card" onclick="setPrep365Filter('reason_MISSED_ASSIGNED_TOPICS')" style="cursor:pointer" title="Filter by Missed Topics">
+              <div class="prep365-kpi-card" onclick="setPrep365Filter('reason_MISSED_ASSIGNED_TOPICS');p365Tab('students')" style="cursor:pointer" title="Filter by Missed Topics">
                 <div class="card-icon-tile tile-amber" style="font-size:16px">📚</div>
                 <div>
                   <div class="kpi-label">Missed Topics</div>
                   <div class="kpi-val" id="p365_reason_missed_topics" style="font-size:20px">0</div>
                 </div>
               </div>
-              <div class="prep365-kpi-card" onclick="setPrep365Filter('reason_CUSTOM_PREP_BEHIND')" style="cursor:pointer" title="Filter by Custom Prep Behind">
+              <div class="prep365-kpi-card" onclick="setPrep365Filter('reason_CUSTOM_PREP_BEHIND');p365Tab('students')" style="cursor:pointer" title="Filter by Custom Prep Behind">
                 <div class="card-icon-tile tile-purple" style="font-size:16px">⏱️</div>
                 <div>
                   <div class="kpi-label">Custom Prep Behind</div>
                   <div class="kpi-val" id="p365_reason_custom_prep_behind" style="font-size:20px">0</div>
                 </div>
               </div>
-              <div class="prep365-kpi-card" onclick="setPrep365Filter('reason_DECLINING_PERFORMANCE')" style="cursor:pointer" title="Filter by Declining Score">
+              <div class="prep365-kpi-card" onclick="setPrep365Filter('reason_DECLINING_PERFORMANCE');p365Tab('students')" style="cursor:pointer" title="Filter by Declining Score">
                 <div class="card-icon-tile tile-rose" style="font-size:16px">📉</div>
                 <div>
                   <div class="kpi-label">Declining Scores</div>
@@ -5795,9 +5867,70 @@
                 </div>
               </div>
             </div>
+              </div>
+              <div class="p365-card">
+                <div class="p365-card-h"><div><h3>Call results, queue &amp; cost</h3><p>Automated calls, last 30 days unless noted.</p></div></div>
+                <div class="p365-stat-groups" id="p365AutoStats"></div>
+              </div>
+            </div>
 
-            <!-- Table Card with Search & Filters -->
-            <div class="card" style="padding:0;overflow:hidden">
+            <!-- ═══ Students / Parents (one table, two audiences) ═══ -->
+            <div class="p365-pane" data-pane="students parents">
+              <!-- ═══ TEST MODE ONLY: Test selection list (every Prep365 student) ═══ -->
+              <div class="card p365-table-card p365-hide" id="p365TestPick" style="padding:0;overflow:hidden">
+                <div class="p365-table-head">
+                  <div style="min-width:0">
+                    <h3><span class="badge chip-purple" style="margin-right:6px">TEST MODE</span><span id="p365TPTitle">Choose students to test</span></h3>
+                    <p class="p365-aud-note" id="p365TPNote">Every Prep365 student is listed here — also active students with no issues and newly registered students. Only students (and parents) on the <b>Test list</b> receive Test Mode calls. Switch Test Mode off to see the Production list.</p>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="loadP365TestPick(true)">⟳ Refresh from Prep365</button>
+                </div>
+                <div class="p365-tp-filters">
+                  <input type="search" id="p365TPSearch" class="form-control" placeholder="Search by name, email or phone…" oninput="renderP365TestPick()">
+                  <select id="p365TPFilter" class="form-control" onchange="renderP365TestPick()">
+                    <option value="all">All students</option>
+                    <option value="on">On the Test list</option>
+                    <option value="new">Newly registered (last 7 days)</option>
+                    <option value="ok">No attention issues</option>
+                    <option value="attn">Needs attention</option>
+                  </select>
+                </div>
+                <div class="p365-bulkbar on" id="p365TPBar">
+                  <span class="p365-bulk-info" id="p365TPInfo">Tick students, then:</span>
+                  <button type="button" class="btn btn-primary btn-sm" id="p365TPAdd" onclick="p365TestPickApply(true)">＋ Add to Test list</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="p365TPRemove" onclick="p365TestPickApply(false)">− Remove from Test list</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="p365TestPickClear()">Clear selection</button>
+                </div>
+                <div class="p365-scroll">
+                  <table class="table p365-tp-table">
+                    <thead><tr>
+                      <th style="width:34px"><input type="checkbox" id="p365TPAll" title="Select all shown" onchange="p365TestPickAll(this.checked)"></th>
+                      <th id="p365TPColName">Student</th><th>Phone</th><th id="p365TPColJoined">Registered</th><th>Prep365 status</th><th id="p365TPColParent">Parent</th><th>Test list</th><th>Automation</th>
+                    </tr></thead>
+                    <tbody id="p365TPBody"><tr><td colspan="8" style="text-align:center;color:var(--muted);padding:28px">Loading every Prep365 student…</td></tr></tbody>
+                  </table>
+                </div>
+                <div class="p365-tp-foot" id="p365TPFoot"></div>
+              </div>
+              <div class="card p365-table-card" id="p365ProdCard" style="padding:0;overflow:hidden">
+              <div class="p365-table-head">
+                <div style="min-width:0">
+                  <h3 id="p365TableTitle">Students</h3>
+                  <p class="p365-aud-note" id="p365AudNote">Showing the combined student &amp; parent view.</p>
+                  <p class="p365-aud-note" id="p365ProdNote" style="display:none;color:#047857"></p>
+                </div>
+                <div class="p365-seg" id="p365StuSwitch" role="group" aria-label="Show">
+                  <button type="button" id="p365SegS" aria-pressed="false" onclick="p365StudentsView('students')">Students only</button>
+                  <button type="button" id="p365SegC" aria-pressed="true" onclick="p365StudentsView('combined')">Students &amp; parents</button>
+                </div>
+              </div>
+              <div class="p365-bulkbar" id="p365BulkBar">
+                <span class="p365-bulk-info" id="p365BulkInfo">Tick rows below to call them or add them to the Test list:</span>
+                <button type="button" id="btnPrep365BulkCall" class="btn btn-primary btn-sm" style="display:none;background:#10B981;border-color:#10B981" onclick="openPrep365BulkCallModal()" class="btn btn-primary btn-sm" style="display:none;background:#2563EB;border-color:#2563EB"><svg class="fi" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg> Call selected (0)</button>
+                <button type="button" class="btn btn-secondary btn-sm admin-only-auto" id="p365AddTestBtn" onclick="addCheckedToPrep365TestList()">＋ Add checked to Test list (0)</button>
+                <button type="button" class="btn btn-secondary btn-sm admin-only-auto" id="p365RemoveTestBtn" onclick="removeCheckedFromPrep365TestList()">− Remove checked from Test list</button>
+                <button type="button" id="p365ClearSelBtn" class="btn btn-secondary btn-sm" style="display:none !important" onclick="togglePrep365SelectAll(false)">Clear selection</button>
+              </div>
               <!-- Reason filters (one active at a time; "All Reasons" resets) -->
               <div style="padding:14px 16px 10px;border-bottom:1px solid #E5E7EB">
                 <div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#64748B;margin-bottom:8px">Filter by reason</div>
@@ -5841,13 +5974,13 @@
               </div>
 
               <!-- Students / Parents view (one recipient per row) -->
-              <div id="p365AudTableWrap" style="overflow-x:auto;display:none">
+              <div id="p365AudTableWrap" class="p365-scroll" style="display:none">
                 <table class="p365-aud-table">
                   <thead id="p365AudThead"></thead>
                   <tbody id="p365AudTbody"></tbody>
                 </table>
               </div>
-              <div style="overflow-x:auto" id="p365CombinedTableWrap">
+              <div class="p365-scroll" id="p365CombinedTableWrap">
                 <table>
                   <thead>
                     <tr>
@@ -5884,32 +6017,115 @@
                 </div>
               </div>
             </div>
+            </div>
 
-            <!-- Automated call history (Test + Production) -->
-            <div class="card" style="padding:0;overflow:hidden;margin-top:16px" id="p365HistCard">
-              <div style="padding:14px 16px;border-bottom:1px solid #E5E7EB">
-                <div style="font-weight:700;color:#0F172A;margin-bottom:10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
-                  <span>Prep365 call history <span style="font-weight:400;color:#64748B;font-size:12px">(last 30 days · automated + manual · Telnyx status is the source of truth · every call is synced to Prep365)</span></span>
+            <!-- ═══ Automation ═══ -->
+            <div class="p365-pane" data-pane="automation">
+              <div class="p365-card p365-auto" id="p365AutoPanel">
+                <div class="p365-auto-head">
+                <div>
+                  <div class="p365-auto-title">Automated AI calls <span id="p365AutoModePill" class="p365-mode-pill">Loading…</span> <span id="p365AutoDryPill" class="p365-mode-pill dry" style="display:none">DRY RUN</span></div>
+                  <div class="p365-auto-desc" id="p365AutoDesc"></div>
+                </div>
+                <div class="p365-auto-ctrl admin-only-auto">
+                  <label class="p365-switch" title="Test Mode: only students on the Test list are called automatically">
+                    <input type="checkbox" id="p365TestModeToggle" onchange="setPrep365TestMode(this.checked)">
+                    <span class="p365-switch-track"><span class="p365-switch-knob"></span></span>
+                    <span class="p365-switch-label">Test Mode</span>
+                  </label>
+                  <label class="p365-aud-sel" title="Who Production Mode calls automatically">Production calls
+                    <select id="p365AudienceSel" onchange="setPrep365AutoAudience(this.value)">
+                      <option value="students">Students only</option>
+                      <option value="both">Students, then parent if no progress</option>
+                      <option value="parents">Parents only</option>
+                    </select>
+                  </label>
+                  <button type="button" class="btn btn-secondary btn-sm" id="p365AutoRunBtn" onclick="runPrep365AutomationNow()">▶ Run check now</button>
+                </div>
+              </div>
+                <div class="p365-auto-meta" id="p365AutoMeta"></div>
+              </div>
+              <div class="p365-card admin-only-auto">
+                <div class="p365-cats" id="p365CatBox">
+                <div class="p365-cats-head">
+                  <b>Automation categories</b><span id="p365CatSummary" style="color:#64748B"></span>
+                  <span style="margin-left:auto;display:flex;gap:6px">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="setPrep365CatAll(true)">Select all</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="setPrep365CatAll(false)">Clear</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="p365CatSaveBtn" onclick="savePrep365Categories()">Save categories</button>
+                  </span>
+                </div>
+                <div class="p365-cats-grid" id="p365CatGrid"></div>
+                <div style="font-size:11.5px;color:#64748B;margin-top:6px">Only students matching at least one ticked category get automated calls, retries and rechecks (a student matching several is called once). A linked parent is called only if the student is still behind after the progress recheck, and hears only about the ticked activities. Each student is rechecked against the latest Prep365 data before every call. Nothing ticked = no automated calls. Numbers = students matching now.</div>
+              </div>
+              </div>
+              <div class="p365-card admin-only-auto">
+                <div class="p365-card-h"><div><h3>Follow-up settings</h3><p>Timing for progress rechecks and parent calls.</p></div></div>
+                <details class="p365-follow" id="p365FollowSettings" open>
+                <summary>Follow-up settings</summary>
+                <div class="p365-follow-grid">
+                  <input type="hidden" id="p365SetRetry"><label>No answer <span style="font-weight:600">→ next local day</span><small>max one automated call per student per day (fixed)</small></label>
+                  <label>Progress recheck after <span><input type="number" id="p365SetRecheck" min="24" max="96" step="12"> h</span><small>after the student / parent call (24–96)</small></label>
+                  <label>Parent calls per escalation <span><input type="number" id="p365SetParentMax" min="1" max="10"></span><small>then “needs counselor”</small></label>
+                  <label class="p365-fast" title="Test Mode only — retry after 3 min, recheck after 5 min, parent retry after 5 min">
+                    <span><input type="checkbox" id="p365SetFast"> Fast timers (Test Mode only)</span><small>3 min retry · 5 min recheck — to test the whole cycle quickly</small></label>
+                  <button type="button" class="btn btn-primary btn-sm" onclick="savePrep365FollowSettings()">Save</button>
+                </div>
+                <div style="font-size:11.5px;color:#64748B;margin-top:6px">Fixed rules: students max <b>1 automated call per local day</b> · parents <b>1 per local day</b> · calls only <b>8 AM – before 11 PM</b> US local time (DST-aware) and <b>8 AM – before 10 PM IST</b> for India.</div>
+              </details>
+              </div>
+              <div class="p365-card admin-only-auto">
+                <div class="p365-card-h"><div><h3>Test list</h3><p>In Test Mode only these recipients are called. Tick students or parents in the <b>Students</b> / <b>Parents</b> tab, then click <b>Add checked to Test list</b> (here or above the table). You can also use <b>＋ Test list</b> on a single row.</p></div></div>
+                <div class="p365-auto-actions" id="p365AutoActions">
+                  <button type="button" class="btn btn-primary btn-sm" onclick="addCheckedToPrep365TestList()">＋ Add checked to Test list</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="removeCheckedFromPrep365TestList()">− Remove checked from Test list</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="p365Tab('students');showPrep365TestListOnly()">Show Test list</button>
+                  <button type="button" class="btn btn-secondary btn-sm" style="color:#B91C1C" onclick="clearPrep365TestList()">Clear Test list</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- ═══ Call history ═══ -->
+            <div class="p365-pane" data-pane="history">
+              <div class="card p365-table-card" style="padding:0;overflow:hidden" id="p365HistCard">
+                <div class="p365-table-head">
+                  <div style="min-width:0"><h3>Call history</h3><p class="p365-aud-note">Last 30 days · automated + manual · Telnyx status is the source of truth · every call is synced to Prep365. Open a row's details for the full call.</p></div>
                   <button type="button" class="btn btn-secondary btn-sm admin-only-auto" id="p365SyncRetryBtn" style="display:none" onclick="retryPrep365Sync()">⟳ Retry failed Prep365 sync</button>
                 </div>
                 <div class="p365-hist-filters">
+                  <input type="text" id="p365HSearch" placeholder="Recipient name or phone…" oninput="renderPrep365History()">
+                  <select id="p365HStatus" onchange="renderPrep365History()"><option value="">All statuses</option><option value="queued">Queued</option><option value="calling">Calling</option><option value="completed">Answered</option><option value="no_answer">No answer</option><option value="failed">Failed</option><option value="cancelled">Canceled</option></select>
                   <select id="p365HMode" onchange="renderPrep365History()"><option value="">All modes</option><option value="test">Test Mode</option><option value="production">Production</option><option value="manual">Manual</option></select>
+                  <button type="button" class="btn btn-secondary btn-sm" id="p365HMoreBtn" aria-expanded="false" onclick="p365ToggleHistFilters()">Filters <span id="p365HMoreN"></span> ▾</button>
+                </div>
+                <div class="p365-hist-filters p365-hist-more" id="p365HMore">
+                  <input type="date" id="p365HDate" onchange="renderPrep365History()" title="Day">
                   <select id="p365HStage" onchange="renderPrep365History()"><option value="">All steps</option><option value="student_first">Student — 1st call</option><option value="student_second">Student — after no answer</option><option value="student_recheck">Student — after progress recheck</option><option value="parent_escalation">Parent escalation</option><option value="parent_followup">Parent follow-up</option><option value="manual">Manual</option></select>
-                  <select id="p365HSync" onchange="renderPrep365History()"><option value="">Any Prep365 sync</option><option value="synced">Synced</option><option value="pending">Sync pending</option><option value="failed">Sync failed</option></select>
                   <select id="p365HType" onchange="renderPrep365History()"><option value="">Students &amp; Parents</option><option value="student">Students</option><option value="parent">Parents</option></select>
                   <select id="p365HReason" onchange="renderPrep365History()"><option value="">All reasons</option><option value="MISSED_ASSIGNED_TOPICS">Missed topics</option><option value="NO_RECENT_TESTS">No recent tests</option><option value="CUSTOM_PREP_BEHIND">Custom Prep behind</option><option value="INACTIVE">Inactive</option><option value="DECLINING_PERFORMANCE">Declining scores</option></select>
                   <select id="p365HCampaign" onchange="renderPrep365History()"><option value="">All campaigns</option></select>
-                  <select id="p365HStatus" onchange="renderPrep365History()"><option value="">All statuses</option><option value="queued">Queued</option><option value="calling">Calling</option><option value="completed">Answered</option><option value="no_answer">No answer</option><option value="failed">Failed</option><option value="cancelled">Canceled</option></select>
-                  <input type="date" id="p365HDate" onchange="renderPrep365History()" title="Day">
-                  <input type="text" id="p365HSearch" placeholder="Recipient name or phone…" oninput="renderPrep365History()">
+                  <select id="p365HSync" onchange="renderPrep365History()"><option value="">Any Prep365 sync</option><option value="synced">Synced</option><option value="pending">Sync pending</option><option value="failed">Sync failed</option></select>
                 </div>
-              </div>
-              <div style="overflow-x:auto">
+                <div class="p365-scroll">
                 <table class="p365-hist-table">
                   <thead><tr><th>Queued</th><th>Mode</th><th>Step</th><th>Recipient</th><th>About</th><th>Reasons</th><th>Status</th><th>AI summary</th><th>Next follow-up</th><th>Prep365</th><th>Duration</th><th>Cost</th><th>Recording</th><th></th></tr></thead>
                   <tbody id="p365HistBody"><tr><td colspan="14" style="text-align:center;color:var(--muted);padding:24px">No calls yet.</td></tr></tbody>
                 </table>
               </div>
+              </div>
+            </div>
+
+            <!-- ═══ Live calls ═══ -->
+            <div class="p365-pane" data-pane="live">
+              <div class="p365-live" id="p365LivePanel" style="display:none">
+              <div class="p365-live-head">
+                <div><b>Live calls</b> <span style="color:#64748B;font-size:12.5px">Calls go out one after another. Updates automatically.</span></div>
+                <div style="font-size:12px;color:#94A3B8" id="p365LiveUpdated"></div>
+              </div>
+              <div class="p365-live-sec"><div class="p365-live-title">Now calling</div><div id="p365LiveCurrent"></div></div>
+              <div class="p365-live-sec"><div class="p365-live-title">Up next <span id="p365LiveNextN" style="color:#64748B;font-weight:500"></span></div><div id="p365LiveNext"></div></div>
+              <div class="p365-live-sec"><div class="p365-live-title">Just finished</div><div id="p365LiveRecent"></div></div>
+            </div>
             </div>
 
             <!-- One call: transcript, AI summary, follow-up, Prep365 sync -->
@@ -8570,7 +8786,6 @@
     let _p365LiveOpen = false, _p365LivePoll = null, _p365LiveTick = null, _p365LiveData = null;
     function togglePrep365Live(force) {
       _p365LiveOpen = typeof force === 'boolean' ? force : !_p365LiveOpen;
-      document.getElementById('p365LiveBtn')?.setAttribute('aria-pressed', String(_p365LiveOpen));
       const panel = document.getElementById('p365LivePanel');
       if (panel) panel.style.display = _p365LiveOpen ? '' : 'none';
       clearInterval(_p365LiveTick);
@@ -8655,6 +8870,7 @@
         await _p365AutoLoading;
         renderPrep365Automation();          // recipient counts need the recipient list
         renderPrep365History();
+        if (fromPrep365 && _p365ModeShown) loadP365TestPick(true);   // Test Mode: refresh the full student list too
 
         // Mode badge
         // DRY RUN = our PREP365_DRY_RUN flag (phones never ring). Prep365's own
@@ -8777,6 +8993,7 @@
       if (window._currentUser?.role === 'admin' && !_p365LivePoll) loadPrep365Live();   // red dot + count on the Live calls button
       renderPrep365Automation();
       renderPrep365History();
+      p365ApplyMode();
     }
 
     // ── Students / Parents audience ─────────────────────────────────────────
@@ -8809,6 +9026,73 @@
       _p365Recipients = r;
     }
     const p365SKey = s => 's:' + p365Id(s);
+    // ── Student Check-ins tabs (UI only — each tab shows existing parts of the page) ──
+    const P365_TABS = ['overview', 'students', 'parents', 'automation', 'history', 'live'];
+    let _p365Tab = (() => { try { return localStorage.getItem('p365Tab') || 'overview'; } catch (_) { return 'overview'; } })();
+    let _p365StuView = (() => { try { return localStorage.getItem('p365StuView') || 'combined'; } catch (_) { return 'combined'; } })();
+    function p365Tab(name) {
+      if (!P365_TABS.includes(name)) name = 'overview';
+      if (name === 'live' && window._currentUser && window._currentUser.role !== 'admin') name = 'overview';
+      _p365Tab = name;
+      try { localStorage.setItem('p365Tab', name); } catch (_) {}
+      document.querySelectorAll('#view-prep365 .p365-tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+      document.querySelectorAll('#view-prep365 .p365-pane').forEach(p => p.classList.toggle('on', p.dataset.pane.split(' ').includes(name)));
+      try {
+        if (name === 'students') p365SetAud(_p365StuView === 'students' ? 'students' : 'combined');
+        if (name === 'parents') p365SetAud('parents');
+      } catch (e) { console.warn('p365Tab', e); }
+      if ((name === 'students' || name === 'parents') && _p365ModeShown) renderP365TestPick();
+      if (typeof togglePrep365Live === 'function') togglePrep365Live(name === 'live');
+    }
+    function p365StudentsView(v) {
+      _p365StuView = v === 'students' ? 'students' : 'combined';
+      try { localStorage.setItem('p365StuView', _p365StuView); } catch (_) {}
+      p365SetAud(_p365StuView);
+    }
+    // Set the audience directly (setPrep365Audience toggles: the same value again = combined).
+    function p365SetAud(a) {
+      if (_p365Audience !== a) {
+        if (a === 'combined') setPrep365Audience(_p365Audience);
+        else setPrep365Audience(a);
+      }
+      const isP = _p365Audience === 'parents';
+      const title = document.getElementById('p365TableTitle');
+      if (title) title.textContent = isP ? 'Parents' : 'Students';
+      const sw = document.getElementById('p365StuSwitch');
+      if (sw) sw.style.display = isP ? 'none' : '';
+      document.getElementById('p365SegS')?.setAttribute('aria-pressed', String(_p365Audience === 'students'));
+      document.getElementById('p365SegC')?.setAttribute('aria-pressed', String(_p365Audience === 'combined'));
+      const note = document.getElementById('p365AudNote');
+      if (note) note.innerHTML = isP ? 'One row per parent. Calls go to the <b>parent’s phone</b> about their linked child(ren).'
+        : _p365Audience === 'students' ? 'One row per student. Calls go to the <b>student’s own phone</b>.'
+        : 'Students with their parent contact. Calls go to the number shown for each student.';
+    }
+    function p365ToggleMore(e) {
+      if (e) e.stopPropagation();
+      const m = document.getElementById('p365More');
+      const open = !m.classList.contains('open');
+      m.classList.toggle('open', open);
+      document.getElementById('p365MoreBtn')?.setAttribute('aria-expanded', String(open));
+    }
+    function p365CloseMore() {
+      document.getElementById('p365More')?.classList.remove('open');
+      document.getElementById('p365MoreBtn')?.setAttribute('aria-expanded', 'false');
+    }
+    document.addEventListener('click', e => { if (!(e.target.closest && e.target.closest('#p365More'))) p365CloseMore(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') p365CloseMore(); });
+    function p365ToggleHistFilters() {
+      const box = document.getElementById('p365HMore');
+      const on = !box.classList.contains('on');
+      box.classList.toggle('on', on);
+      document.getElementById('p365HMoreBtn')?.setAttribute('aria-expanded', String(on));
+    }
+    // Number of active extra history filters, shown on the Filters button.
+    document.addEventListener('change', e => {
+      if (!(e.target.closest && e.target.closest('#p365HMore'))) return;
+      const n = [...document.querySelectorAll('#p365HMore select, #p365HMore input')].filter(x => x.value).length;
+      const el = document.getElementById('p365HMoreN'); if (el) el.textContent = n ? '(' + n + ')' : '';
+    });
+    document.addEventListener('DOMContentLoaded', () => { try { p365Tab(_p365Tab); } catch (e) { console.warn(e); } });
     function setPrep365Audience(a) {
       _p365Audience = _p365Audience === a ? 'combined' : a;     // clicking the active button returns to combined
       _p365SelKeys.clear();
@@ -8835,6 +9119,29 @@
       return p365InAudienceView() ? [..._p365SelKeys] : [..._prep365SelectedStudentIds].map(id => 's:' + id);
     }
 
+    // ── Mode separation (display) ──
+    // Production (Test Mode OFF): the Students / Parents lists show ONLY students who match an
+    // enabled automation category (same rule the server uses to call). Test Mode: dedicated
+    // Test selection list of every Prep365 student (see p365Test* below).
+    const p365IsTestMode = () => Boolean(_p365Auto?.settings?.testMode);
+    const p365ProdFilterOn = () => Boolean(_p365Auto?.settings) && !_p365Auto.settings.testMode;
+    function p365RecMatchesEnabled(rec) {
+      const en = new Set(_p365Auto?.settings?.enabledReasons || []);
+      return (rec?.children || []).some(c => (c.categories || []).some(x => en.has(x)));
+    }
+    function p365StudentMatchesEnabled(s) {
+      const key = p365SKey(s);
+      const rec = (_p365Recipients.students || []).find(r => r.key === key);
+      return rec ? p365RecMatchesEnabled(rec) : false;
+    }
+    function p365ShowProdNote(shown, total) {
+      const el = document.getElementById('p365ProdNote');
+      if (!el) return;
+      if (!p365ProdFilterOn()) { el.style.display = 'none'; return; }
+      const labels = (_p365Auto.settings.enabledReasons || []).map(c => _p365Auto.reasonLabels?.[c] || c);
+      el.style.display = '';
+      el.textContent = `Production: showing ${shown} of ${total} flagged students — only those who match an enabled automation category (${labels.join(', ') || 'none selected'}). Change the categories in Automation.`;
+    }
     function p365AutoState(s) { return _p365Auto?.recipients?.[p365SKey(s)] || null; }
     function p365OnTestList(s) { return Boolean(_p365Auto?.settings?.selectedRecipients?.includes(p365SKey(s))); }
     function p365RecOnTestList(rec) { return Boolean(_p365Auto?.settings?.selectedRecipients?.includes(rec.key)); }
@@ -8922,7 +9229,7 @@
       // Until the student/parent list has loaded, show "…" rather than misleading zeros.
       const listLoading = _p365Recipients.loading;
       const chip = (n, label, color, title) => `<div class="p365-auto-stat" title="${esc(title || '')}"><b style="color:${color}">${listLoading && ['Synced students', 'Synced parents', 'Students need attention', 'Parents need attention', 'Eligible now'].includes(label) ? '…' : n}</b><span>${label}</span></div>`;
-      stats.innerHTML = (_p365Recipients.error ? `<div class="p365-auto-stat" style="border-color:#FECACA"><b style="color:#B91C1C">!</b><span>Student/parent list did not load: ${esc(_p365Recipients.error)} — click Refresh</span></div>` : '') + [
+      const _p365Err = (_p365Recipients.error ? `<div class="p365-auto-stat" style="border-color:#FECACA"><b style="color:#B91C1C">!</b><span>Student/parent list did not load: ${esc(_p365Recipients.error)} — click Refresh</span></div>` : ''); const _p365Chips = [
         chip(recS.length || _prep365AllCheckins.length, 'Synced students', '#0F172A', 'All students synced from Prep365'),
         chip(recP.length, 'Synced parents', '#0F172A', 'Parents linked to students in Prep365 (one per phone number)'),
         chip(needS.length, 'Students need attention', '#B45309', 'Behind on at least one enabled category'),
@@ -8943,7 +9250,9 @@
         chip(secs(s.avgQueueWaitSec), 'Avg queue wait', '#0F172A', 'From queued to dialing'),
         chip(secs(s.avgGapSec), 'Avg gap between calls', '#0F172A', 'From one call ending to the next starting'),
         chip(s.cost ? '$' + Number(s.cost).toFixed(2) : '$0.00', 'Call cost', '#0F172A', 'Telnyx cost of automated calls (last 30 days, as billed so far)'),
-      ].join('');
+      ];
+      const _p365Grp = (title, list) => `<div class="p365-stat-group"><h4>${title}</h4><div class="p365-auto-stats">${list.join('')}</div></div>`;
+      stats.innerHTML = _p365Err + _p365Grp('Recipients', _p365Chips.slice(0, 7)) + _p365Grp('Queue &amp; call results', _p365Chips.slice(7, 16)) + _p365Grp('Today, speed &amp; cost', _p365Chips.slice(16));
 
       const lr = a.lastRun;
       const runTxt = lr ? (lr.ok
@@ -8967,6 +9276,7 @@
     function p365NothingTicked() {
       const what = _p365Audience === 'parents' ? 'parents' : 'students';
       toast(`Tick the ${what} you want in the table below first (or use the “+ Test list” button on a row).`, 'warning');
+      if (!['students', 'parents'].includes(_p365Tab)) p365Tab(_p365Audience === 'parents' ? 'parents' : 'students');
       document.getElementById('p365CombinedTableWrap')?.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     // One-click add/remove from a row in the Students / Parents view.
@@ -8995,6 +9305,7 @@
           _p365SaveSeq++;
           _p365Auto.settings = r.settings;
           renderPrep365Automation();
+          p365ApplyMode();                    // Test Mode on/off → swap the student list right away
           const keepPage = _p365Page;
           filterPrep365Table();
           if (keepPage > 1) { _p365Page = keepPage; renderPrep365Page(); }
@@ -9151,9 +9462,153 @@
       await savePrep365Automation({ selectedRecipients: [] }, 'Test list cleared');
     }
     function showPrep365TestListOnly() {
+      if (p365IsTestMode()) {
+        const f = document.getElementById('p365TPFilter');
+        if (f) f.value = 'on';
+        renderP365TestPick();
+        return;
+      }
       const sel = document.getElementById('prep365FilterCalled');
       if (sel) sel.value = 'test_selected';
       filterPrep365Table();
+    }
+
+    // ═══ TEST MODE: Test selection list — every Prep365 student (also active / no issues /
+    // newly registered), from GET /api/prep365/recipients?scope=test. Production keeps the
+    // attention list (p365ProdCard). Switching the mode swaps the two right away.
+    let _p365TP = { students: [], parents: [], loaded: false, error: null };
+    const _p365TPSel = new Set();
+    let _p365TPShown = [];
+    let _p365ModeShown = null;
+    const P365_NEW_DAYS = 7;
+    function p365ApplyMode() {
+      if (!_p365Auto?.settings) return;
+      const test = p365IsTestMode() && window._currentUser?.role === 'admin';
+      const pick = document.getElementById('p365TestPick'), prod = document.getElementById('p365ProdCard');
+      if (pick) pick.classList.toggle('p365-hide', !test);
+      if (prod) prod.classList.toggle('p365-hide', test);
+      if (_p365ModeShown === test) { if (test) renderP365TestPick(); return; }
+      const first = _p365ModeShown === null;
+      _p365ModeShown = test;
+      _p365TPSel.clear();
+      if (test) loadP365TestPick(false);
+      else if (!first) filterPrep365Table();   // back to Production: only genuinely eligible students
+    }
+    async function loadP365TestPick(refresh) {
+      const body = document.getElementById('p365TPBody');
+      if (body && (refresh || !_p365TP.loaded)) body.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:28px">${refresh ? 'Loading the latest list from Prep365…' : 'Loading every Prep365 student…'}</td></tr>`;
+      try {
+        const r = await api('/prep365/recipients?scope=test' + (refresh ? '&refresh=1' : ''));
+        _p365TP = { students: r.students || [], parents: r.parents || [], loaded: true, error: null, syncedAt: r.syncedAt };
+        if (refresh) toast(`Loaded ${_p365TP.students.length} Prep365 students`, 'success');
+      } catch (e) {
+        _p365TP = { students: [], parents: [], loaded: true, error: e.message };
+      }
+      renderP365TestPick();
+    }
+    const p365TPKind = () => (_p365Tab === 'parents' ? 'parents' : 'students');
+    const p365TPIsNew = rec => Boolean(rec?.joinedAt) && Date.now() - Date.parse(rec.joinedAt) < P365_NEW_DAYS * 86400000;
+    const p365TPNoIssues = rec => (rec.children || []).every(c => !(c.reasons || []).length);
+    function p365TPStatus(rec) {
+      const labels = [...new Set((rec.children || []).flatMap(c => (c.categories || []).map(x => _p365Auto?.reasonLabels?.[x] || x)))];
+      if (!labels.length) return '<span class="badge chip-green">Up to date — no issues</span>';
+      return labels.slice(0, 3).map(l => `<span class="badge chip-amber" style="margin:1px">${esc(l)}</span>`).join(' ') + (labels.length > 3 ? ` <span style="font-size:11px;color:#64748B">+${labels.length - 3}</span>` : '');
+    }
+    function renderP365TestPick() {
+      const body = document.getElementById('p365TPBody');
+      if (!body || !_p365TP.loaded) return;
+      const kind = p365TPKind();
+      const isP = kind === 'parents';
+      document.getElementById('p365TPTitle').textContent = isP ? 'Choose parents to test' : 'Choose students to test';
+      document.getElementById('p365TPColName').textContent = isP ? 'Parent' : 'Student';
+      document.getElementById('p365TPColJoined').textContent = isP ? 'Children' : 'Registered';
+      document.getElementById('p365TPColParent').textContent = isP ? 'Linked students' : 'Parent';
+      const fSel = document.getElementById('p365TPFilter');
+      if (fSel?.options[0]) fSel.options[0].text = isP ? 'All parents' : 'All students';
+      if (_p365TP.error) { body.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--danger);padding:28px">Could not load the Prep365 student list: ${esc(_p365TP.error)}</td></tr>`; return; }
+      const sel = new Set(_p365Auto?.settings?.selectedRecipients || []);
+      const q = (document.getElementById('p365TPSearch')?.value || '').toLowerCase().trim();
+      const f = fSel?.value || 'all';
+      const studentsById = new Map((_p365TP.students || []).map(s => [String(s.id), s]));
+      const parentsOf = new Map();
+      for (const p of _p365TP.parents || []) for (const id of p.studentIds || []) (parentsOf.get(String(id)) || parentsOf.set(String(id), []).get(String(id))).push(p);
+      const recNew = rec => (isP ? (rec.studentIds || []).some(id => p365TPIsNew(studentsById.get(String(id)))) : p365TPIsNew(rec));
+      let list = ((isP ? _p365TP.parents : _p365TP.students) || []).filter(rec => {
+        if (q && ![rec.name, rec.email, rec.phone, ...(rec.children || []).map(c => c.name)].join(' ').toLowerCase().includes(q)) return false;
+        if (f === 'on' && !sel.has(rec.key)) return false;
+        if (f === 'new' && !recNew(rec)) return false;
+        if (f === 'ok' && !p365TPNoIssues(rec)) return false;
+        if (f === 'attn' && p365TPNoIssues(rec)) return false;
+        return true;
+      });
+      list.sort((a, b) => (Number(sel.has(b.key)) - Number(sel.has(a.key))) || (Number(recNew(b)) - Number(recNew(a))) || String(a.name).localeCompare(String(b.name)));
+      const total = list.length;
+      list = list.slice(0, 200);
+      _p365TPShown = list.filter(r => r.callable).map(r => r.key);
+      const onCount = ((isP ? _p365TP.parents : _p365TP.students) || []).filter(r => sel.has(r.key)).length;
+      const fmtDate = iso => (iso ? new Date(iso).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' }) : '—');
+      body.innerHTML = list.length ? list.map(rec => {
+        const on = sel.has(rec.key);
+        const ticked = _p365TPSel.has(rec.key);
+        const box = rec.callable
+          ? `<input type="checkbox" ${ticked ? 'checked' : ''} onchange="p365TPTick('${esc(rec.key)}', this.checked)" aria-label="Select ${esc(rec.name)}">`
+          : `<input type="checkbox" disabled title="${esc(rec.blockedDetail || 'Not callable')}">`;
+        const newB = recNew(rec) ? ' <span class="badge chip-blue">NEW</span>' : '';
+        const third = isP ? esc((rec.children || []).map(c => c.name).join(', ')) : fmtDate(rec.joinedAt);
+        let rel;
+        if (isP) {
+          rel = (rec.studentIds || []).map(id => { const s = studentsById.get(String(id)); return s ? `${esc(s.name)}${sel.has(s.key) ? ' <span class="badge chip-purple">Test</span>' : ''}` : ''; }).filter(Boolean).join('<br>') || '—';
+        } else {
+          rel = (parentsOf.get(String(rec.id)) || []).map(p => {
+            const pOn = sel.has(p.key);
+            const btn = p.callable ? ` <button type="button" class="btn btn-secondary btn-sm p365-tp-pbtn" onclick="p365TPToggleKey('${esc(p.key)}')">${pOn ? '− Remove parent' : '＋ Add parent'}</button>` : ` <span style="font-size:11px;color:#94A3B8" title="${esc(p.blockedDetail || '')}">not callable</span>`;
+            return `<div>${esc(p.name)} <span style="font-size:11px;color:#64748B">${esc(p.phone || 'no phone')}</span>${pOn ? ' <span class="badge chip-purple">Test</span>' : ''}${btn}</div>`;
+          }).join('') || '<span style="color:#94A3B8">—</span>';
+        }
+        return `<tr${on ? ' class="p365-tp-on"' : ''}>
+          <td>${box}</td>
+          <td><div style="font-weight:600">${esc(rec.name)}${newB}</div><div style="font-size:12px;color:#64748B">${esc(rec.email || '')}</div></td>
+          <td style="white-space:nowrap">${esc(rec.phone || '—')}${rec.callable ? '' : `<div style="font-size:11px;color:#B91C1C">${esc(rec.blockedDetail || 'Not callable')}</div>`}</td>
+          <td style="font-size:12px">${third}</td>
+          <td>${p365TPStatus(rec)}</td>
+          <td style="font-size:12px">${rel}</td>
+          <td>${on ? '<span class="badge chip-purple">On Test list</span>' : '<span style="color:#94A3B8">—</span>'}</td>
+          <td>${p365AutoCellFor(_p365Auto?.recipients?.[rec.key] || null)}</td>
+        </tr>`;
+      }).join('') : `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:28px">No ${kind} match.</td></tr>`;
+      const all = document.getElementById('p365TPAll');
+      if (all) all.checked = _p365TPShown.length > 0 && _p365TPShown.every(k => _p365TPSel.has(k));
+      document.getElementById('p365TPInfo').textContent = _p365TPSel.size ? `${_p365TPSel.size} ticked:` : `Tick ${kind}, then:`;
+      document.getElementById('p365TPFoot').textContent = `${onCount} ${kind} on the Test list · showing ${list.length}${total > list.length ? ` of ${total} (search to narrow)` : ''} of ${(isP ? _p365TP.parents : _p365TP.students).length} Prep365 ${kind}`;
+    }
+    function p365TPTick(key, on) { on ? _p365TPSel.add(key) : _p365TPSel.delete(key); renderP365TestPick(); }
+    function p365TestPickAll(on) { for (const k of _p365TPShown) on ? _p365TPSel.add(k) : _p365TPSel.delete(k); renderP365TestPick(); }
+    function p365TestPickClear() { _p365TPSel.clear(); renderP365TestPick(); }
+    async function p365TestPickApply(add) {
+      const keys = [..._p365TPSel];
+      if (!keys.length) { toast('Tick at least one row first', 'warning'); return; }
+      const cur = _p365Auto?.settings?.selectedRecipients || [];
+      let next, msg;
+      if (add) {
+        const have = new Set(cur);
+        const n = keys.filter(k => !have.has(k));
+        if (!n.length) { toast('Those are already on the Test list', 'info'); return; }
+        next = [...cur, ...n]; msg = `Added ${n.length} to the Test list`;
+      } else {
+        const rm = new Set(keys);
+        next = cur.filter(k => !rm.has(k));
+        if (next.length === cur.length) { toast('None of the ticked rows are on the Test list', 'info'); return; }
+        msg = `Removed ${cur.length - next.length} from the Test list`;
+      }
+      _p365TPSel.clear();
+      await savePrep365Automation({ selectedRecipients: next }, msg);
+      renderP365TestPick();
+    }
+    async function p365TPToggleKey(key) {
+      const cur = _p365Auto?.settings?.selectedRecipients || [];
+      const on = cur.includes(key);
+      await savePrep365Automation({ selectedRecipients: on ? cur.filter(k => k !== key) : [...cur, key] }, on ? 'Parent removed from the Test list' : 'Parent added to the Test list');
+      renderP365TestPick();
     }
     function renderPrep365History() {
       const body = document.getElementById('p365HistBody');
@@ -9372,7 +9827,9 @@
       const statusFilter = document.getElementById('prep365FilterStatus')?.value || 'all';
       const calledFilter = document.getElementById('prep365FilterCalled')?.value || 'all';
       const list = (_p365Audience === 'parents' ? _p365Recipients.parents : _p365Recipients.students) || [];
+      const prodOnly = p365ProdFilterOn();
       const base = list.filter(rec => {
+        if (prodOnly && !p365RecMatchesEnabled(rec)) return false;   // Production: genuinely eligible only
         if (q) {
           const hay = [rec.name, rec.email, rec.phone, ...rec.children.map(c => c.name)].join(' ').toLowerCase();
           if (!hay.includes(q)) return false;
@@ -9401,6 +9858,7 @@
       });
       const filtered = reasonFilter === 'all' ? base : base.filter(r => p365HasReason(r, reasonFilter));
       renderPrep365ReasonChips(base, reasonFilter);
+      p365ShowProdNote(prodOnly ? list.filter(p365RecMatchesEnabled).length : list.length, list.length);
       _p365Filtered = filtered;
       _p365Page = 1;
       renderPrep365Page();
@@ -9529,7 +9987,9 @@
       const calledFilter = document.getElementById('prep365FilterCalled')?.value || 'all';
 
       // Search + call-status + student filters (everything except reason)
+      const prodOnly = p365ProdFilterOn();
       const base = _prep365AllCheckins.filter(s => {
+        if (prodOnly && !p365StudentMatchesEnabled(s)) return false;   // Production: genuinely eligible only
         const student = s.student || s;
         const parents = s.parents || [];
         const cs = s.callStatus || {};
@@ -9571,6 +10031,7 @@
 
       const filtered = reasonFilter === 'all' ? base : base.filter(s => p365HasReason(s, reasonFilter));
       renderPrep365ReasonChips(base, reasonFilter);
+      p365ShowProdNote(prodOnly ? _prep365AllCheckins.filter(p365StudentMatchesEnabled).length : _prep365AllCheckins.length, _prep365AllCheckins.length);
 
       _p365Filtered = filtered;
       _p365Page = 1;
@@ -9797,6 +10258,10 @@
       btn.style.display = 'inline-flex';
       btn.disabled = count === 0;
       btn.textContent = `📞 Call selected ${_p365Audience === 'parents' ? 'parents ' : _p365Audience === 'students' ? 'students ' : ''}(${count})`;
+      const bar = document.getElementById('p365BulkBar');
+      if (bar) bar.classList.toggle('on', count > 0);
+      const info = document.getElementById('p365BulkInfo');
+      if (info) info.textContent = count ? count + ' selected' : 'Tick rows below to call them or add them to the Test list:';
       const clr = document.getElementById('p365ClearSelBtn');
       // 'important' priority: the theme's .btn rule forces display with !important
       if (clr) clr.style.setProperty('display', count > 0 ? 'inline-flex' : 'none', 'important');

@@ -65,6 +65,58 @@ class Prep365Service {
     });
 
     const data = res.data || {};
+    const isDryRun = isDryRunMode();
+    const finalResult = await this._normalizeCandidates(data);
+
+    // Store in Supabase and local cache
+    await prep365StudentStore.upsertStudents(finalResult).catch(err => {
+      logger.warn('[Prep365] Failed to persist candidates to store:', err.message);
+    });
+
+    // Sync Google Sheet "Students" tab asynchronously
+    prep365SheetService.syncStudentsTab(finalResult.students).catch(err => {
+      logger.warn('[Prep365] Google Sheets Students tab sync warning:', err.message);
+    });
+
+    this.lastSync = {
+      timestamp: finalResult.syncedAt,
+      dryRun: isDryRun,
+      studentsReceived: finalResult.count,
+      callsQueued: finalResult.callableCount,
+      callsPlaced: 0,
+      errors: 0
+    };
+
+    logger.info(`[Prep365] Candidates sync complete: ${finalResult.count} students, ${finalResult.callableCount} callable, testMode=${finalResult.testMode}`);
+    return finalResult;
+  }
+
+  /**
+   * TEST MODE ONLY — every Prep365 student, whether or not they need attention
+   * (GET /candidates?all=true): active students, students with no issues and newly
+   * registered students. Kept in memory only; it never replaces the production
+   * list (prep365StudentStore), which stays Prep365's attention feed.
+   */
+  async fetchAllStudents({ maxAgeMs = 5 * 60 * 1000, force = false } = {}) {
+    const c = this._allCache;
+    if (!force && c && Date.now() - c.at < maxAgeMs) return c.result;
+    if (this._allInFlight) return this._allInFlight;
+    const apiKey = this.getApiKey();
+    if (!apiKey) throw new Error('PREP365_API_KEY is not configured in environment');
+    this._allInFlight = (async () => {
+      const url = `${this.baseUrl}/candidates`;
+      logger.info(`[Prep365] Fetching ALL students (Test Mode list): GET ${url}?all=true`);
+      const res = await axios.get(url, { params: { all: 'true' }, headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' }, timeout: 45000 });
+      const result = await this._normalizeCandidates(res.data || {});
+      result.allStudents = true;
+      this._allCache = { at: Date.now(), result };
+      return result;
+    })();
+    try { return await this._allInFlight; } finally { this._allInFlight = null; }
+  }
+
+  /** Prep365 /candidates response → our student records (shared by the attention feed and the Test Mode list). */
+  async _normalizeCandidates(data) {
     const rawStudents = data.students || [];
 
     // Determine testMode and testStudentIds
@@ -163,7 +215,9 @@ class Prep365Service {
           email: student.email || '',
           phone: student.phone || '',
           grade: student.grade || item.grade || '',
-          optedOut: Boolean(student.optedOut)
+          optedOut: Boolean(student.optedOut),
+          joinedAt: student.joinedAt || null,           // registration date (shown in the Test Mode list)
+          accountStatus: student.accountStatus || null
         },
         parents,
         activity: {
@@ -184,7 +238,7 @@ class Prep365Service {
     normalizedStudents.sort((a, b) => (b.priority || 0) - (a.priority || 0));
 
     // Counts come straight from Prep365's response (fall back to our tallies).
-    const finalResult = {
+    return {
       testMode,
       testStudentIds,
       count: typeof data.count === 'number' ? data.count : normalizedStudents.length,
@@ -194,28 +248,6 @@ class Prep365Service {
       thresholds: data.thresholds || null, // Prep365's own selection rules (cooldown, daily limit, …)
       syncedAt: new Date().toISOString()
     };
-
-    // Store in Supabase and local cache
-    await prep365StudentStore.upsertStudents(finalResult).catch(err => {
-      logger.warn('[Prep365] Failed to persist candidates to store:', err.message);
-    });
-
-    // Sync Google Sheet "Students" tab asynchronously
-    prep365SheetService.syncStudentsTab(normalizedStudents).catch(err => {
-      logger.warn('[Prep365] Google Sheets Students tab sync warning:', err.message);
-    });
-
-    this.lastSync = {
-      timestamp: finalResult.syncedAt,
-      dryRun: isDryRun,
-      studentsReceived: finalResult.count,
-      callsQueued: finalResult.callableCount,
-      callsPlaced: 0,
-      errors: 0
-    };
-
-    logger.info(`[Prep365] Candidates sync complete: ${finalResult.count} students, ${callableCount} callable, testMode=${testMode}`);
-    return finalResult;
   }
 
   /**

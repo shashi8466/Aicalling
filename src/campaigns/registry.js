@@ -329,7 +329,8 @@ function prep365StudentScript(lead) {
 // covering every pending item in the selected categories, then hangs up. No
 // questions, no identity check, no waiting for a reply.
 const ANNOUNCE_CATS = ['MISSED_DAILY_TOPICS', 'MISSED_WEEKLY_TOPICS', 'MISSED_ASSIGNED_TOPICS', 'CUSTOM_PREP_INCOMPLETE', 'CUSTOM_PREP_BEHIND_SCHEDULE',
-  'DAILY_TEST_NOT_ATTEMPTED', 'WEEKLY_TEST_NOT_ATTEMPTED', 'NO_RECENT_TESTS', 'INACTIVE', 'DECLINING_PERFORMANCE'];
+  'DAILY_TEST_NOT_ATTEMPTED', 'WEEKLY_TEST_NOT_ATTEMPTED', 'NO_RECENT_TESTS', 'INACTIVE', 'DECLINING_PERFORMANCE',
+  'TEST_CHECKIN'];   // Test Mode only: a Test-list student with nothing pending
 
 /** True for an automated (Test / Production) call to a STUDENT. Manual and parent calls stay interactive. */
 function isPrep365Announcement(lead) {
@@ -350,6 +351,22 @@ function prep365Announcement(lead) {
   const plans = Array.isArray(snap.customPrep) ? snap.customPrep : [];
   const first = speakName((q.prep365StudentName || lead.fullName || 'there').split(' ')[0]);
   const sched = p => String(p.scheduleType || '').toLowerCase();
+  if (focus.has('TEST_CHECKIN')) {
+    // Test Mode check-in for a student with nothing pending: their real Custom Prep status.
+    const plan = plans.find(p => p.percentComplete != null) || null;
+    const planLine = plan ? `Your Custom Prep plan${plan.planName ? `, ${plan.planName},` : ''} is ${pct(plan.percentComplete)} complete.` : '';
+    const text = [
+      `Hello ${first}! This is Annie, your AI assistant from ${BRAND}.`,
+      'This is a test call from Prep365.',
+      'Right now, your assigned Prep365 activities are up to date.',
+      planLine,
+      'Great work. Please keep following your preparation schedule.',
+      `Thank you, ${first}. All the best with your preparation!`,
+    ].filter(Boolean).join(' ');
+    const points = ['TEST check-in — nothing pending'];
+    if (plan) points.push(`Custom Prep: ${plan.planName || 'plan'} ${Math.round(plan.percentComplete)}% complete`);
+    return { text, points, followUp: false };
+  }
   const topicsOf = list => { const seen = new Set(); return list.flatMap(p => recentMissed(p)).filter(t => !seen.has(t.topic) && seen.add(t.topic)); };
   const sentences = [], points = [];
   const topicLine = (kind, list) => {

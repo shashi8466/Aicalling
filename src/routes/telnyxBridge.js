@@ -341,15 +341,22 @@ async function handleRecordingSaved(callControlId, recUrl) {
   try {
     const Lead = require('../models/Lead');
     const prep365Svc = require('../services/prep365Service');
-    const lead = await Lead.findOne({ 'callAttempts.callSid': callControlId });
-    if (!lead) return;
+    // Prep365 call records (automated + manual): keep a permanent copy and re-sync.
+    // Looked up by call id in the call ledger, so it never depends on finding the lead.
+    require('../services/prep365Automation').onRecording(callControlId, recUrl)
+      .catch(e => logger.warn(`[CALL] Prep365 recording attach failed: ${e.message}`));
+    // Find the lead whose call_attempts contains this call. (Lead.findOne cannot match a
+    // field inside the call_attempts array, so ask Postgres directly.)
+    const supabase = require('../db/supabase');
+    const { data: hit } = await supabase.from('leads').select('id')
+      .filter('call_attempts', 'cs', JSON.stringify([{ callSid: callControlId }])).limit(1);
+    const lead = hit && hit[0] ? await Lead.findById(hit[0].id) : null;
+    if (!lead) { logger.warn(`[CALL] Recording saved but no lead has call ${callControlId}`); return; }
     const attempt = (lead.callAttempts || []).find(a => a.callSid === callControlId);
     if (attempt) {
       attempt.recordingUrl = recUrl;
       await lead.save();
     }
-    // Prep365 call records (automated + manual): attach the recording and re-sync.
-    if (lead.qualification?.prep365Automation) require('../services/prep365Automation').onRecording(callControlId, recUrl).catch(() => {});
     const outreachId = lead.qualification?.prep365OutreachId || attempt?.prep365OutreachId;
     if (outreachId && (lead.source === 'Prep365' || lead.qualification?.prep365OutreachId)) {
       await prep365Svc.reportCallResult({

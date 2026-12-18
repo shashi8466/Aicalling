@@ -15,6 +15,11 @@
  *                   means their parent, or the other way round). A student who is
  *                   NOT selected but whose parent IS → the parent is called directly.
  *                   Empty list = nobody. Test calls don't use the daily allowance.
+ *                   Test Mode sees EVERY Prep365 student (/candidates?all=true), so active,
+ *                   no-issue and newly registered students can be tested. A Test-list
+ *                   student with nothing pending gets ONE "TEST check-in" announcement
+ *                   (then the normal 2-day recheck → resolved); re-adding repeats it.
+ *                   Episodes never carry between Test and Production (flow.mode).
  *   Production    → audience: 'students' (student calls only), 'both' (students,
  *                   then parent escalation), 'parents' (parents directly).
  *                   Max `daily_limit` production calls per US-Eastern day.
@@ -46,7 +51,7 @@ const RUN_SOURCE = 'prep365-automation';
 // Attention categories the admin selects; they decide the WHOLE automation scope
 // (who is called, retried, rechecked and escalated). See prep365Recipients.CATEGORIES.
 const ALL_REASONS = R.CATEGORIES;
-const REASON_LABELS = { ...R.CATEGORY_LABELS, CUSTOM_PREP_BEHIND: 'Custom Prep behind' };
+const REASON_LABELS = { ...R.CATEGORY_LABELS, CUSTOM_PREP_BEHIND: 'Custom Prep behind', TEST_CHECKIN: 'TEST check-in (nothing pending)' };
 const AUDIENCES = ['students', 'parents', 'both'];
 const LIMIT_ZONE = 'America/New_York';            // production daily allowance counts in US-Eastern days
 const OPEN_REQUEST = ['accepted', 'deferred'];
@@ -299,10 +304,24 @@ async function setRequest(requestId, patch) {
   await supabase.from('prep365_automation_requests').update({ ...patch, updated_at: new Date().toISOString() }).eq('request_id', requestId).then(() => {}, () => {});
 }
 
-/** Current recipients from the synced list (no Prep365 call). */
-async function currentRecipients() {
-  const store = await prep365Store.getStudents();
+/**
+ * Current recipients.
+ *  Production (default): Prep365's attention feed (synced list) — only students who need attention.
+ *  Test Mode (`testMode: true`): EVERY Prep365 student (also active / no-issue / newly registered),
+ *    so any authorised student can be put on the Test list. Calls still go only to the Test list.
+ *    If that list can't be fetched, falls back to the attention feed.
+ */
+async function currentRecipients({ testMode = false } = {}) {
   const dnc = await prep365Calling.getDncPhones();          // throws → caller fails closed
+  if (testMode) {
+    try {
+      const all = await prep365Svc.fetchAllStudents();
+      return R.buildRecipients(all.students || [], dnc);
+    } catch (e) {
+      logger.warn('[P365-AUTO] all-students list unavailable, using the attention list: ' + e.message);
+    }
+  }
+  const store = await prep365Store.getStudents();
   return R.buildRecipients(store.students || [], dnc);
 }
 
@@ -342,7 +361,7 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
     const now = startedAt;
     const iso = now.toISOString();
     await reconcileStale(now).catch(e => logger.warn('[P365-AUTO] stale-call recovery failed: ' + e.message));
-    const { students, parents } = await currentRecipients();
+    const { students, parents } = await currentRecipients({ testMode: settings.testMode });
     const [states, live, requests, att] = await Promise.all([
       loadStates(), prep365Calling.getRecipientCallState(), loadOpenRequests(now), attemptCounts(now),
     ]);
@@ -393,10 +412,59 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
     for (const rec of students) {
       const s = rec.children[0];
       const sid = rec.id;
-      const prev = states.get(rec.key);
+      const stored = states.get(rec.key);
+      // Strict mode separation: an episode started in Test Mode never continues in
+      // Production (and the other way round) — the other mode starts fresh.
+      const otherMode = stored && stored.flow?.mode && stored.flow.mode !== mode && ACTIVE_STAGES.includes(stored.stage);
+      const prev = otherMode ? null : stored;
       const req = requests.get(rec.key) || null;
       const cur = R.itemsOf(s, enabled);
-      const prevActive = prev && ACTIVE_STAGES.includes(prev.stage) && prev.flow && Array.isArray(prev.flow.items);
+      const prevActive = prev && ACTIVE_STAGES.includes(prev.stage) && prev.flow && Array.isArray(prev.flow.items) && !prev.flow.testCheckin;
+
+      // ── TEST MODE check-in: a Test-list student with nothing pending (active, up to
+      // date, newly registered) still gets ONE announcement, so the flow can be tested
+      // on real accounts. Never in Production. Re-adding to the Test list repeats it.
+      const pendingCheckin = prev?.flow?.testCheckin && prev.stage === 'student_calling';
+      const startCheckin = !prev || (!prev.flow?.called && !prev.flow?.testCheckin && !ACTIVE_STAGES.includes(prev.stage));
+      if (!cur.length && mode === 'test' && !req && studentAllowed(settings, rec.key) && (pendingCheckin || startCheckin)) {
+        seen.add(rec.key);
+        const flow = pendingCheckin ? { ...prev.flow } : { ...freshFlow(s, enabled, iso), items: ['R:TEST_CHECKIN'], testCheckin: true, mode };
+        const st = {
+          student_id: rec.key, recipient_type: 'student', display_name: rec.name, phone: rec.phone || null,
+          linked_student_ids: [sid], signature: 'TEST_CHECKIN',
+          attention_since: pendingCheckin ? prev.attention_since : iso, last_seen_at: iso,
+          last_called_at: prev?.last_called_at || null, last_called_signature: prev?.last_called_signature || null,
+          last_lead_id: prev?.last_lead_id || null, last_mode: prev?.last_mode || null, resolved_at: null,
+          status: 'waiting', status_detail: '', updated_at: iso,
+          stage: 'student_calling', next_action_at: null, recheck_at: null, escalation_status: null, flow,
+        };
+        const tz = R.profileTimeZone(rec);
+        if (flow.nextAttemptAt && Date.parse(flow.nextAttemptAt) > now.getTime()) {
+          st.status = 'retry_scheduled'; st.next_action_at = flow.nextAttemptAt; counts.retryScheduled++;
+          st.status_detail = `TEST check-in: no answer — next call ${fmtLocal(flow.nextAttemptAt, CW.checkContactWindow(rec.phone, now, tz).zones[0])}`;
+        } else {
+          const g = gate(rec, st, settings.studentAttemptsPerDay, tz);
+          if (g !== 'stop') {
+            st.status = 'due'; st.status_detail = 'Due — TEST check-in (nothing pending)';
+            due.push({ rec, kids: [s], st, req: null, ...g, stage: flow.roundAttempts ? 'student_second' : 'student_first', testCheckin: true });
+          }
+        }
+        counts.inScope++;
+        next.set(rec.key, st);
+        continue;
+      }
+      if (!cur.length && prev?.flow?.testCheckin && ACTIVE_STAGES.includes(prev.stage)) {
+        // After the TEST check-in: keep the progress recheck, then resolve (still nothing pending).
+        seen.add(rec.key);
+        if (prev.stage === 'monitoring' && prev.recheck_at && Date.parse(prev.recheck_at) > now.getTime()) {
+          counts.monitoring++;
+          next.set(rec.key, { ...prev, status: 'monitoring', next_action_at: prev.recheck_at, status_detail: `TEST check-in delivered — progress recheck ${fmtLocal(prev.recheck_at)}` });
+        } else {
+          counts.resolved++;
+          next.set(rec.key, resolvedRow(prev, iso, prev.stage === 'student_calling' ? 'TEST check-in stopped (not on the Test list / Test Mode off)' : 'TEST check-in — still up to date at the recheck; resolved'));
+        }
+        continue;
+      }
       if (!cur.length) {
         if (req) await setRequest(req.request_id, { status: 'cancelled', reason: 'activity completed before the call' });
         const outOfScope = R.categoriesOf(s).length > 0;   // still behind, just not on a ticked category
@@ -411,6 +479,7 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
       seen.add(rec.key);
       counts.studentsNeedingAttention++;
       let flow = prevActive ? { ...freshFlow(s, enabled, iso), ...prev.flow } : freshFlow(s, enabled, iso);
+      flow.mode = mode;                                   // which mode this episode belongs to (see otherMode above)
       let stage = prevActive ? prev.stage : 'student_calling';
       let newEpisode = !prevActive;
       if (!flow.called) { flow.items = cur; flow.baseline = R.progressBaseline(s); }
@@ -419,7 +488,7 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
       let progressNote = null;
       if (flow.called && !stillFlagged.length) {
         // Everything the call was about is done; what is flagged now is genuinely new.
-        flow = freshFlow(s, enabled, iso); stage = 'student_calling'; newEpisode = true; outstanding = flow.items;
+        flow = { ...freshFlow(s, enabled, iso), mode }; stage = 'student_calling'; newEpisode = true; outstanding = flow.items;
       } else if (flow.called && settings.audience === 'students' && stillFlagged.length < flow.items.length) {
         // Students only: completed items are resolved and dropped; the schedule (next-day retry or
         // 2-day recheck) stays, and the next call covers only what is still pending.
@@ -630,7 +699,7 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
       const campaignId = await prep365Calling.getPrep365CampaignId();
       const leadIds = [];
       for (const d of chosen) {
-        const { rec, kids, st, req, day, attemptNo, zone, stage } = d;
+        const { rec, kids, st, req, day, attemptNo, zone, stage, testCheckin } = d;
         const children = kids.map(k => {
           const cs = next.get('s:' + k.student?.id);
           return R.escalationFacts(k, { since: cs?.flow?.startedAt || null, items: cs?.flow?.escalatedItems?.length ? cs.flow.escalatedItems : (cs?.flow?.items?.length ? cs.flow.items : R.itemsOf(k, enabled)) }, now.getTime());
@@ -640,15 +709,15 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
           contact_type: rec.type, recipient_type: rec.type, recipient_name: rec.name,
           linked_student_ids: kids.map(k => String(k.student?.id || '')), parent_id: rec.type === 'parent' ? (rec.id || rec.key) : null,
           children, phone: rec.phone, time_zone: zone || null,
-          reason_codes: [...new Set(kids.flatMap(k => R.codesOf(k, enabled)))],
+          reason_codes: testCheckin ? ['TEST_CHECKIN'] : [...new Set(kids.flatMap(k => R.codesOf(k, enabled)))],
           campaign_id: campaignId ? String(campaignId) : null, event_id: req?.event_id || null, outcome: 'queued', queued_at: iso,
         };
         const led = await insertLedger(ledgerRow, iso);
         if (led.error) { st.status = 'cooldown'; st.status_detail = led.error; continue; }
         try {
           const lead = await prep365Calling.upsertRecipientLead(rec, kids, campaignId, {
-            prep365Automation: { mode, ledgerId: led.id, eventId: req?.event_id || null, stage, attemptNo, round: next.get(rec.key)?.flow?.rounds || 0 },
-            prep365Focus: rec.type === 'student' ? R.codesOf(kids[0], enabled) : null,
+            prep365Automation: { mode, ledgerId: led.id, eventId: req?.event_id || null, stage, attemptNo, round: next.get(rec.key)?.flow?.rounds || 0, ...(testCheckin ? { testCheckin: true } : {}) },
+            prep365Focus: rec.type === 'student' ? (testCheckin ? ['TEST_CHECKIN'] : R.codesOf(kids[0], enabled)) : null,
             prep365Escalation: rec.type === 'parent' ? { stage, children } : null,
           });
           const leadId = String(lead._id || lead.id);
@@ -764,7 +833,7 @@ async function checkBeforeDial(lead) {
     if (type === 'parent' && !parentAllowed(settings, key)) return { ok: false, reason: settings.testMode ? 'not on the Test list' : `production calls: ${settings.audience}` };
     if (['do-not-call', 'do-not-contact'].includes(lead.status)) return { ok: false, reason: 'Do-Not-Contact' };
 
-    const { byKey } = await currentRecipients();
+    const { byKey } = await currentRecipients({ testMode: settings.testMode });
     const rec = byKey.get(key);
     if (!rec) return { ok: false, reason: type === 'parent' ? 'parent no longer linked to a student in Prep365' : 'student no longer in the Prep365 list' };
     if (!rec.callable) return { ok: false, reason: rec.blockedDetail || 'not callable' };
@@ -773,7 +842,12 @@ async function checkBeforeDial(lead) {
     const auto = q.prep365Automation || {};
 
     let kids = R.childrenNeedingAttention(rec, settings.enabledReasons);
-    if (type === 'student') {
+    if (type === 'student' && auto.testCheckin) {
+      // TEST check-in (nothing pending): Test Mode only, still on the Test list (checked above), still due.
+      if (!settings.testMode) return { ok: false, reason: 'TEST check-in — Test Mode is off' };
+      const st = (await loadStates([key])).get(key);
+      if (st && st.stage && st.stage !== 'student_calling') return { ok: false, reason: `no longer due (${st.stage})` };
+    } else if (type === 'student') {
       if (!kids.length) return { ok: false, reason: 'activity completed' };
       const st = (await loadStates([key])).get(key);
       if (st && st.stage && st.stage !== 'student_calling') return { ok: false, reason: `no longer due (${st.stage})` };
@@ -1075,7 +1149,7 @@ async function reconcileQueued(settings) {
   if (!runs.length) return 0;
   let dropped = 0;
   let byKey = null;
-  try { ({ byKey } = await currentRecipients()); } catch { byKey = null; }   // unknown data → only the mode/list check below
+  try { ({ byKey } = await currentRecipients({ testMode: settings.testMode })); } catch { byKey = null; }   // unknown data → only the mode/list check below
   for (const r of runs) {
     const detail = bulk.getRun(r.runId);
     for (const j of (detail?.jobs || []).filter(j => j.state === 'queued')) {
@@ -1147,6 +1221,35 @@ async function storeRecording(id, url) {
   if (error) throw new Error(error.message);
   return `${String(cfg.server.baseUrl || '').replace(/\/$/, '')}/api/prep365/automation/calls/${id}/recording`;
 }
+/** Ask Telnyx for a call's finished recording (fresh download link), or null. */
+async function fetchTelnyxRecordingUrl(callControlId) {
+  const key = process.env.TELNYX_API_KEY;
+  if (!key || !callControlId) return null;
+  const axios = require('axios');
+  const res = await axios.get('https://api.telnyx.com/v2/recordings', {
+    params: { 'filter[call_control_id]': callControlId },
+    headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' }, timeout: 20000,
+  });
+  const rec = (res.data?.data || []).find(r => r.status === 'completed' && (r.download_urls?.mp3 || r.download_urls?.wav));
+  return rec ? (rec.download_urls.mp3 || rec.download_urls.wav) : null;
+}
+const isStoredRecording = url => /\/api\/prep365\/automation\/calls\/[^/]+\/recording$/.test(String(url || ''));
+/**
+ * Make sure an answered call has a permanent recording link before it goes to Prep365.
+ * Covers a missed or failed recording webhook. Returns the patch (or {}).
+ */
+async function ensureRecording(row) {
+  if (isStoredRecording(row.recording_url) || !row.telnyx_call_id || !row.answered_at) return {};
+  try {
+    const src = await fetchTelnyxRecordingUrl(row.telnyx_call_id);
+    if (!src) return {};
+    return { recording_url: await storeRecording(row.id, src) };
+  } catch (e) {
+    logger.warn(`[P365-SYNC] recording for call ${row.id} not stored yet: ${e.message}`);
+    return {};
+  }
+}
+
 /** The stored recording for one call record (stream), or null. */
 async function getRecording(id) {
   const cfg = require('../config');
@@ -1368,7 +1471,8 @@ async function postToPrep365(record) {
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'application/json', 'Idempotency-Key': record.idempotencyKey },
     timeout: 20000, validateStatus: () => true,
   });
-  if (res.status >= 200 && res.status < 300) return res.status;
+  const refused = res.data && typeof res.data === 'object' && (res.data.success === false || res.data.ok === false);
+  if (res.status >= 200 && res.status < 300 && !refused) return { status: res.status, body: res.data };
   const detail = res.data?.error || res.data?.message || (typeof res.data === 'string' ? res.data.slice(0, 200) : '');
   throw Object.assign(new Error(`Prep365 ${res.status}${detail ? ': ' + detail : ''}`), { status: res.status });
 }
@@ -1390,6 +1494,8 @@ async function syncPending({ limit = 10, now = new Date() } = {}) {
       if (!claimed || !claimed.length) continue;
       try {
         const enrich = await enrichFromCall(row);
+        Object.assign(row, enrich);
+        Object.assign(enrich, await ensureRecording(row));
         if (Object.keys(enrich).length) { await supabase.from('prep365_automation_calls').update(enrich).eq('id', row.id); Object.assign(row, enrich); }
         if (isDryRun()) {
           await supabase.from('prep365_automation_calls').update({ sync_status: 'skipped', sync_error: 'dry run — not sent to Prep365' }).eq('id', row.id);
@@ -1407,6 +1513,8 @@ async function syncPending({ limit = 10, now = new Date() } = {}) {
           sync_next_at: new Date(Date.now() + wait).toISOString(),
         }).eq('id', row.id);
         give ? out.failed++ : out.retried++;
+        // Keep every failure: sync_error is cleared once a later attempt succeeds.
+        audit('call_sync_failed', { callId: row.id, studentId: row.student_id, attempt: n, gaveUp: give, error: String(e.message).slice(0, 300) });
         logger.warn(`[P365-SYNC] call ${row.id} not synced (attempt ${n}${give ? ', giving up' : ''}): ${e.message}`);
       }
     }
@@ -1556,5 +1664,5 @@ module.exports = {
   getSettings, updateSettings, runOnce, getStatus, checkBeforeDial, onCancelled, onAdminStop, liveDetails, onDialFailed, onCallTerminal, reconcileQueued,
   receiveRequest, getResults, getCallHistory, getCall, syncPending, retrySync, toRecord, signatureOf,
   recordManualCall, attachLead, cancelManual, onRecording, getRecording, start, stop,
-  _internal: { toSettings, timers, followUpFor, announcementRecord },   // offline tests only
+  _internal: { toSettings, timers, followUpFor, announcementRecord, ensureRecording, toRecord, postToPrep365 },   // offline tests only
 };
