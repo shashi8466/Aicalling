@@ -1747,6 +1747,11 @@ router.put('/prep365/automation', requireAdminRole, async (req, res) => {
     res.json({ ok: true, settings });
   } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
 });
+/** POST /api/prep365/automation/call-again { key: 's:<studentId>' } — Test Mode only: call that Test-list student again. */
+router.post('/prep365/automation/call-again', requireAdminRole, async (req, res) => {
+  try { res.json(await require('../services/prep365Automation').callAgain(req.body?.key, { id: req.user?.id, email: req.user?.email })); }
+  catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
 router.post('/prep365/automation/run', requireAdminRole, async (req, res) => {
   try {
     const result = await require('../services/prep365Automation').runOnce({ trigger: 'manual:' + (req.user?.email || 'admin') });

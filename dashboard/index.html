@@ -4346,6 +4346,9 @@
     /* ─── Prep365 automation panel ─── */
     .p365-auto { background: #FFFFFF; border: 1px solid #DDD6FE; border-left: 4px solid #7C3AED; border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
     .p365-auto.prod { border-color: #A7F3D0; border-left-color: #059669; }
+    .p365-auto.off { border-color: #E2E8F0; border-left-color: #94A3B8; }
+    .p365-switch.prod input:checked + .p365-switch-track { background: #059669; }
+    .p365-switch-group { display: inline-flex; gap: 14px; align-items: center; padding: 6px 12px; border: 1px solid #E2E8F0; border-radius: 10px; background: #F8FAFC; flex-wrap: wrap; }
     .p365-auto-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
     .p365-auto-title { font-size: 16px; font-weight: 700; color: #0F172A; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .p365-auto-desc { font-size: 13px; color: #475569; margin-top: 4px; max-width: 900px; line-height: 1.5; }
@@ -4487,6 +4490,25 @@
     .p365-bulkbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 18px; background: #F8FAFC; border-bottom: 1px solid #E5E7EB; }
     .p365-bulkbar.on { background: #EEF2FF; border-bottom-color: #C7D2FE; }
     /* Test Mode selection list. (.card has display:block !important elsewhere, so hide with a more specific rule.) */
+    .p365-cd-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding-bottom:12px;border-bottom:1px solid #E2E8F0;flex-wrap:wrap}
+    .p365-cd-name{font-size:16px;font-weight:700;color:#0F172A;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+    .p365-cd-sub{font-size:12.5px;color:#64748B;margin-top:3px}
+    .p365-cd-sec{padding:12px 0;border-bottom:1px solid #F1F5F9}
+    .p365-cd-sec:last-child{border-bottom:0}
+    .p365-cd-title{font-weight:700;color:#0F172A;font-size:13.5px;margin-bottom:8px}
+    .p365-cd-empty{font-size:12.5px;color:#94A3B8}
+    .p365-cd-hint{font-size:11.5px;color:#B45309;margin-top:6px}
+    .p365-cd-chat{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow:auto;padding:10px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px}
+    .p365-cd-msg{max-width:88%;padding:8px 11px;border-radius:12px;font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+    .p365-cd-msg b{display:block;font-size:11px;margin-bottom:2px;opacity:.75}
+    .p365-cd-msg.ai{background:#EEF2FF;color:#1E1B4B;align-self:flex-start;border-top-left-radius:4px}
+    .p365-cd-msg.them{background:#ECFDF5;color:#064E3B;align-self:flex-end;border-top-right-radius:4px}
+    .p365-cd-msg.solo{max-width:100%}
+    .p365-cd-note{font-size:11.5px;color:#64748B;text-align:center}
+    .p365-cd-row{display:flex;gap:10px;padding:5px 0;border-bottom:1px solid #F8FAFC;font-size:13px}
+    .p365-cd-row>div:first-child{min-width:140px;color:#64748B}
+    .p365-cd-row>div:last-child{flex:1;min-width:0;word-break:break-word}
+    @media (max-width:520px){.p365-cd-row{flex-direction:column;gap:2px}.p365-cd-msg{max-width:100%}}
     .card.p365-hide { display: none !important; }
     .p365-tp-filters { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 18px; border-bottom: 1px solid #E5E7EB; }
     .p365-tp-filters input { flex: 1 1 260px; min-width: 0; }
@@ -6028,11 +6050,18 @@
                   <div class="p365-auto-desc" id="p365AutoDesc"></div>
                 </div>
                 <div class="p365-auto-ctrl admin-only-auto">
-                  <label class="p365-switch" title="Test Mode: only students on the Test list are called automatically">
+                  <div class="p365-switch-group" role="group" aria-label="Automation mode">
+                  <label class="p365-switch" title="Test Mode ON: only students on the Test list are called automatically. OFF: no Test Mode calls.">
                     <input type="checkbox" id="p365TestModeToggle" onchange="setPrep365TestMode(this.checked)">
                     <span class="p365-switch-track"><span class="p365-switch-knob"></span></span>
                     <span class="p365-switch-label">Test Mode</span>
                   </label>
+                  <label class="p365-switch prod" title="Production ON: every eligible student (ticked categories) is called automatically. OFF: no production calls.">
+                    <input type="checkbox" id="p365ProdToggle" onchange="setPrep365Production(this.checked)">
+                    <span class="p365-switch-track"><span class="p365-switch-knob"></span></span>
+                    <span class="p365-switch-label">Production</span>
+                  </label>
+                  </div>
                   <label class="p365-aud-sel" title="Who Production Mode calls automatically">Production calls
                     <select id="p365AudienceSel" onchange="setPrep365AutoAudience(this.value)">
                       <option value="students">Students only</option>
@@ -6064,14 +6093,14 @@
                 <details class="p365-follow" id="p365FollowSettings" open>
                 <summary>Follow-up settings</summary>
                 <div class="p365-follow-grid">
-                  <input type="hidden" id="p365SetRetry"><label>No answer <span style="font-weight:600">→ next local day</span><small>max one automated call per student per day (fixed)</small></label>
+                  <input type="hidden" id="p365SetRetry"><label>No answer <span style="font-weight:600">→ next local day</span><small>Production: max one automated call per student per day · Test Mode: no daily limit</small></label>
                   <label>Progress recheck after <span><input type="number" id="p365SetRecheck" min="24" max="96" step="12"> h</span><small>after the student / parent call (24–96)</small></label>
                   <label>Parent calls per escalation <span><input type="number" id="p365SetParentMax" min="1" max="10"></span><small>then “needs counselor”</small></label>
                   <label class="p365-fast" title="Test Mode only — retry after 3 min, recheck after 5 min, parent retry after 5 min">
                     <span><input type="checkbox" id="p365SetFast"> Fast timers (Test Mode only)</span><small>3 min retry · 5 min recheck — to test the whole cycle quickly</small></label>
                   <button type="button" class="btn btn-primary btn-sm" onclick="savePrep365FollowSettings()">Save</button>
                 </div>
-                <div style="font-size:11.5px;color:#64748B;margin-top:6px">Fixed rules: students max <b>1 automated call per local day</b> · parents <b>1 per local day</b> · calls only <b>8 AM – before 11 PM</b> US local time (DST-aware) and <b>8 AM – before 10 PM IST</b> for India.</div>
+                <div style="font-size:11.5px;color:#64748B;margin-top:6px">Production rules: students max <b>1 automated call per local day</b> · parents <b>1 per local day</b>. Test Mode: no daily limit — use <b>↻ Call again</b> on a Test-list student (Students tab) to call them again. Always: calls only <b>8 AM – before 11 PM</b> US local time (DST-aware) and <b>8 AM – before 10 PM IST</b> for India.</div>
               </details>
               </div>
               <div class="p365-card admin-only-auto">
@@ -6089,7 +6118,7 @@
             <div class="p365-pane" data-pane="history">
               <div class="card p365-table-card" style="padding:0;overflow:hidden" id="p365HistCard">
                 <div class="p365-table-head">
-                  <div style="min-width:0"><h3>Call history</h3><p class="p365-aud-note">Last 30 days · automated + manual · Telnyx status is the source of truth · every call is synced to Prep365. Open a row's details for the full call.</p></div>
+                  <div style="min-width:0"><h3>Call history</h3><p class="p365-aud-note">Prep365 check-in calls only · last 30 days · automated + manual. Open <b>Details</b> on any call to hear the recording and read what Annie said (script + transcript).</p></div>
                   <button type="button" class="btn btn-secondary btn-sm admin-only-auto" id="p365SyncRetryBtn" style="display:none" onclick="retryPrep365Sync()">⟳ Retry failed Prep365 sync</button>
                 </div>
                 <div class="p365-hist-filters">
@@ -6108,7 +6137,7 @@
                 </div>
                 <div class="p365-scroll">
                 <table class="p365-hist-table">
-                  <thead><tr><th>Queued</th><th>Mode</th><th>Step</th><th>Recipient</th><th>About</th><th>Reasons</th><th>Status</th><th>AI summary</th><th>Next follow-up</th><th>Prep365</th><th>Duration</th><th>Cost</th><th>Recording</th><th></th></tr></thead>
+                  <thead><tr><th>Queued</th><th>Mode</th><th>Step</th><th>Recipient</th><th>About</th><th>Reasons</th><th>Status</th><th>AI summary</th><th>Next follow-up</th><th>Prep365</th><th>Duration</th><th>Cost</th><th>Recording &amp; transcript</th><th></th></tr></thead>
                   <tbody id="p365HistBody"><tr><td colspan="14" style="text-align:center;color:var(--muted);padding:24px">No calls yet.</td></tr></tbody>
                 </table>
               </div>
@@ -6132,7 +6161,7 @@
             <div id="p365CallModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:9999;align-items:center;justify-content:center" onclick="if(event.target===this)this.style.display='none'">
               <div style="background:#fff;border-radius:14px;max-width:720px;width:92%;max-height:86vh;overflow:auto;padding:22px;box-shadow:0 20px 25px -5px rgba(0,0,0,.15)">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-                  <h3 style="margin:0;font-size:17px;color:#0F172A">Call details</h3>
+                  <h3 style="margin:0;font-size:17px;color:#0F172A">Call details — recording, script &amp; transcript</h3>
                   <button type="button" style="background:none;border:none;font-size:20px;cursor:pointer;color:#64748B" onclick="document.getElementById('p365CallModal').style.display='none'">✕</button>
                 </div>
                 <div id="p365CallModalBody" style="font-size:13.5px;color:#334155;line-height:1.55">Loading…</div>
@@ -9186,12 +9215,21 @@
         : (st.audience === 'parents' ? rec.type === 'parent' : rec.type === 'student');
       const eligible = [...needS, ...needP].filter(r => r.callable && inScope(r)).length;
       const audTxt = { students: 'students', parents: 'parents', both: 'students (then their parent if there is no progress)' }[st.audience] || 'students';
-      document.getElementById('p365TestModeToggle').checked = st.testMode;
+      const autoOn = st.automationOn !== false;
+      document.getElementById('p365TestModeToggle').checked = autoOn && st.testMode;
+      const prodT = document.getElementById('p365ProdToggle');
+      if (prodT) prodT.checked = autoOn && !st.testMode;
       const audSel = document.getElementById('p365AudienceSel');
       if (audSel) audSel.value = st.audience || 'students';
       document.getElementById('p365AutoDryPill').style.display = a.dryRun ? '' : 'none';
-      panel.classList.toggle('prod', !st.testMode);
-      if (st.testMode) {
+      panel.classList.toggle('prod', autoOn && !st.testMode);
+      panel.classList.toggle('off', !autoOn);
+      if (!autoOn) {
+        pill.className = 'p365-mode-pill off';
+        pill.textContent = 'AUTOMATION OFF';
+        desc.style.display = '';
+        desc.innerHTML = '<strong>Test Mode and Production are both OFF — no automated calls are made.</strong> Turn on <b>Test Mode</b> (only the Test list) or <b>Production</b> (all eligible students) to start.';
+      } else if (st.testMode) {
         pill.className = 'p365-mode-pill test';
         pill.textContent = 'TEST MODE';
         // Short status only (the long explanation was removed on request).
@@ -9255,8 +9293,9 @@
       stats.innerHTML = _p365Err + _p365Grp('Recipients', _p365Chips.slice(0, 7)) + _p365Grp('Queue &amp; call results', _p365Chips.slice(7, 16)) + _p365Grp('Today, speed &amp; cost', _p365Chips.slice(16));
 
       const lr = a.lastRun;
-      const runTxt = lr ? (lr.ok
-        ? `Last check ${formatRelativeTime(lr.finishedAt)}: ${lr.called || 0} call(s) queued${lr.dryRun ? ' (dry run — none dialed)' : ''}, ${lr.counts?.waiting || 0} waiting, ${lr.counts?.carriedOver || 0} carried over.`
+      const runTxt = lr ? (lr.off || st.automationOn === false
+        ? 'Automation is OFF — no automated calls are being made.'
+        : lr.ok ? `Last check ${formatRelativeTime(lr.finishedAt)}: ${lr.called || 0} call(s) queued${lr.dryRun ? ' (dry run — none dialed)' : ''}, ${lr.counts?.waiting || 0} waiting, ${lr.counts?.carriedOver || 0} carried over.`
         : `Last check ${formatRelativeTime(lr.finishedAt)} did not run: ${esc(lr.reason || '')}`) : 'Checks run every minute.';
       const ch = (a.audit || [])[0];
       const chTxt = ch ? ` · Last change: ${esc({ test_mode_on: 'Test Mode turned ON', test_mode_off: 'Test Mode turned OFF (production)', settings_updated: 'Test list / settings updated' }[ch.action] || ch.action)} by ${esc(ch.by || 'unknown')} ${formatRelativeTime(ch.at)}` : '';
@@ -9384,7 +9423,8 @@
       body.textContent = 'Loading…';
       try {
         const c = await api('/prep365/automation/calls/' + encodeURIComponent(id));
-        const row = (k, v) => v ? `<div style="display:flex;gap:10px;padding:4px 0;border-bottom:1px solid #F1F5F9"><div style="min-width:150px;color:#64748B">${k}</div><div style="flex:1">${v}</div></div>` : '';
+        const fmt = d => d ? new Date(d).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '';
+        const row = (k, v) => v ? `<div class="p365-cd-row"><div>${k}</div><div>${v}</div></div>` : '';
         const list = a => (a || []).length ? '<ul style="margin:0;padding-left:18px">' + a.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : '';
         const kids = (c.discussed || []).map(d => `<div style="margin:2px 0"><b>${esc(d.studentName)}</b>: ${[
           d.missedTopicCount ? `${d.missedTopicCount} missed topic(s)${d.missedTopics?.length ? ' — ' + esc(d.missedTopics.join(', ')) : ''}` : '',
@@ -9393,51 +9433,111 @@
           d.customPrep ? `Custom Prep ${Math.round(d.customPrep.percentComplete ?? 0)}%${d.customPrep.expectedPercentByNow != null ? ' of ' + Math.round(d.customPrep.expectedPercentByNow) + '% expected' : ''}` : '',
         ].filter(Boolean).join(' · ') || '—'}</div>`).join('');
         const syncTxt = { synced: `✅ Synced ${c.syncedAt ? new Date(c.syncedAt).toLocaleString() : ''}`, pending: '⏳ Waiting to send', failed: `❌ Failed after ${c.syncAttempts} tries`, skipped: 'Not sent' }[c.syncStatus] || '—';
-        body.innerHTML =
-          row('Recipient', `${esc(c.recipientName)} <span class="badge ${c.recipientType === 'parent' ? 'chip-purple' : 'chip-blue'}">${c.recipientType === 'parent' ? 'Parent' : 'Student'}</span>`) +
-          row('About', kids) +
-          row('Step', esc(c.stageLabel || '') + (c.mode ? ` · ${esc(c.mode)}` : '')) +
-          row('Called', `${c.calledAt ? new Date(c.calledAt).toLocaleString() : '—'}${c.timeZone ? ` <span style="color:#64748B">(${esc(c.timeZone)})</span>` : ''}`) +
-          row('Reason', esc(c.callingReason)) +
-          row('Outcome', `${esc(c.outcome)}${c.durationSeconds ? ` · ${c.durationSeconds}s` : ''}${c.failureReason ? ` · <span style="color:#B91C1C">${esc(c.failureReason)}</span>` : ''}`) +
-          row('AI summary', esc(c.summary)) +
-          row('Key points', list(c.keyPoints)) +
-          row('Response', esc(c.response)) +
-          row('Agreed to complete', c.agreedToComplete === true ? 'Yes' : c.agreedToComplete === false ? 'No' : '') +
-          row('Issues reported', list(c.issues)) +
-          row('Opted out', c.optOut ? '<b style="color:#B91C1C">Yes</b>' : '') +
-          row('Next follow-up', c.nextFollowUpAt ? `${esc(P365_FOLLOW_LABELS[c.followUpType] || c.followUpType || '')} · ${new Date(c.nextFollowUpAt).toLocaleString()}` : '') +
-          row('Recording', c.recordingUrl ? (/\/api\/prep365\/automation\/calls\//.test(c.recordingUrl) ? `<audio controls preload="none" style="width:100%;max-width:340px" data-p365rec="${esc(c.recordingUrl.replace(/^https?:\/\/[^/]+/, ''))}"></audio>` : `<a href="${esc(c.recordingUrl)}" target="_blank" rel="noopener">▶ Play recording</a> <small style="color:#94A3B8">(Telnyx link — expires)</small>`) : '') +
-          row('Prep365 sync', `${syncTxt}${c.syncError ? `<div style="font-size:11.5px;color:#B91C1C">${esc(c.syncError)}</div>` : ''}`) +
-          (c.transcript ? `<div style="margin-top:10px;font-weight:600">${/^Annie: /.test(c.transcript) && !/\nCaller:/.test(c.transcript) ? 'Announcement delivered' : 'Transcript'}</div><pre style="white-space:pre-wrap;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:10px;font-size:12.5px;max-height:260px;overflow:auto">${esc(c.transcript)}</pre>` : '');
+        const okCls = c.answered ? 'chip-green' : (c.status === 'no_answer' || c.answeredBy === 'voicemail') ? 'chip-amber' : ['queued', 'calling'].includes(c.status) ? 'chip-blue' : 'chip-rose';
+        const who = c.recipientType === 'parent' ? 'Parent' : 'Student';
+        const modeBadge = c.mode ? `<span class="badge ${c.mode === 'test' ? 'chip-purple' : c.mode === 'production' ? 'chip-green' : 'chip-slate'}">${c.mode === 'test' ? 'Test Mode' : c.mode === 'production' ? 'Production' : 'Manual'}</span>` : '';
+        const proxied = c.recordingUrl && /\/api\/prep365\/automation\/calls\//.test(c.recordingUrl);
+        const recHtml = !c.recordingUrl
+          ? `<div class="p365-cd-empty">${c.answered ? 'Recording is being saved — check again in a minute.' : 'No recording — the call was not answered.'}</div>`
+          : proxied
+            ? `<audio controls preload="none" style="width:100%" data-p365rec="${esc(c.recordingUrl.replace(/^https?:\/\/[^/]+/, ''))}"></audio>`
+            : `<a href="${esc(c.recordingUrl)}" target="_blank" rel="noopener">▶ Play recording</a> <small style="color:#94A3B8">(Telnyx link — may expire)</small>`;
+        // Transcript → chat bubbles (Annie / the person who answered). A delivered
+        // one-way announcement's transcript is exactly the script shown above it.
+        const tr = String(c.transcript || '').trim();
+        const isAnnounce = c.scriptKind === 'announcement';
+        const oneWay = /^Annie: /.test(tr) && !/\n(Caller|User|Student|Parent):/i.test(tr);
+        const lines = tr && !(isAnnounce && oneWay)
+          ? tr.split(/\n+/).map(l => {
+              const m = l.match(/^(Annie|Assistant|AI|Caller|User|Student|Parent):\s*(.*)$/i);
+              return m ? { ai: /^(annie|assistant|ai)$/i.test(m[1]), t: m[2] } : { ai: null, t: l };
+            })
+          : [];
+        const chat = lines.map(x => x.ai === null
+          ? `<div class="p365-cd-note">${esc(x.t)}</div>`
+          : `<div class="p365-cd-msg ${x.ai ? 'ai' : 'them'}"><b>${x.ai ? 'Annie (AI)' : esc(c.recipientName || who)}</b>${esc(x.t)}</div>`).join('');
+        const scriptTitle = isAnnounce
+          ? (c.answered ? 'Announcement Annie read (one-way — no reply needed)' : 'Announcement prepared for this call (not delivered)')
+          : 'Opening line Annie uses';
+        const scriptNote = c.script && !c.scriptExact
+          ? '<div class="p365-cd-hint">Rebuilt from the latest Prep365 data for this student — the wording may differ slightly from the version prepared for this call.</div>' : '';
+        const transcriptEmpty = isAnnounce && c.answered
+          ? 'One-way announcement — Annie read the reminder above and ended the call; no reply was asked for.'
+          : c.answered ? 'Transcript is being prepared — check again in a minute.' : 'No conversation — the call was not answered.';
+        body.innerHTML = `
+          <div class="p365-cd-head">
+            <div>
+              <div class="p365-cd-name">${esc(c.recipientName || '—')} <span class="badge ${c.recipientType === 'parent' ? 'chip-purple' : 'chip-blue'}">${who}</span> ${modeBadge}</div>
+              <div class="p365-cd-sub">📞 ${esc(fmt(c.calledAt || c.queuedAt))}${c.timeZone ? ' · ' + esc(c.timeZone) : ''}</div>
+            </div>
+            <div style="text-align:right"><span class="badge ${okCls}">${esc(c.outcome || c.status || '')}</span>${c.durationSeconds ? `<div class="p365-cd-sub">${Math.floor(c.durationSeconds / 60)}m ${c.durationSeconds % 60}s</div>` : ''}</div>
+          </div>
+          <div class="p365-cd-sec"><div class="p365-cd-title">🎧 Recording</div>${recHtml}</div>
+          ${c.script ? `<div class="p365-cd-sec"><div class="p365-cd-title">🗣️ ${esc(scriptTitle)}</div><div class="p365-cd-msg ai solo"><b>Annie (AI)</b>${esc(c.script)}</div>${scriptNote}</div>` : ''}
+          <div class="p365-cd-sec"><div class="p365-cd-title">📝 Transcript</div>${chat ? `<div class="p365-cd-chat">${chat}</div>` : `<div class="p365-cd-empty">${transcriptEmpty}</div>`}</div>
+          ${c.summary ? `<div class="p365-cd-sec"><div class="p365-cd-title">✨ AI summary</div><div>${esc(c.summary)}</div>${(c.keyPoints || []).length ? `<div style="margin-top:6px">${list(c.keyPoints)}</div>` : ''}</div>` : ''}
+          <div class="p365-cd-sec"><div class="p365-cd-title">Details</div>
+            ${row('About', kids)}
+            ${row('Step', esc(c.stageLabel || ''))}
+            ${row('Reason', esc(c.callingReason))}
+            ${row('Queued', esc(fmt(c.queuedAt)))}
+            ${row('Answered', esc(fmt(c.answeredAt)))}
+            ${row('Ended', esc(fmt(c.endedAt)))}
+            ${row('Problem', c.failureReason ? `<span style="color:#B91C1C">${esc(c.failureReason)}</span>` : '')}
+            ${row('Response', esc(c.response))}
+            ${row('Agreed to complete', c.agreedToComplete === true ? 'Yes' : c.agreedToComplete === false ? 'No' : '')}
+            ${row('Issues reported', list(c.issues))}
+            ${row('Opted out', c.optOut ? '<b style="color:#B91C1C">Yes</b>' : '')}
+            ${row('Next follow-up', c.nextFollowUpAt ? `${esc(P365_FOLLOW_LABELS[c.followUpType] || c.followUpType || '')} · ${new Date(c.nextFollowUpAt).toLocaleString()}` : '')}
+            ${row('Cost', c.cost != null ? '$' + Number(c.cost).toFixed(4) : '')}
+            ${row('Prep365 sync', `${syncTxt}${c.syncError ? `<div style="font-size:11.5px;color:#B91C1C">${esc(c.syncError)}</div>` : ''}`)}
+          </div>`;
         body.querySelectorAll('audio[data-p365rec]').forEach(async el => {
           const url = el.getAttribute('data-p365rec'); el.removeAttribute('data-p365rec');
           try {
             const r = await fetch(url);   // patched fetch adds the login token
             if (!r.ok) throw new Error('HTTP ' + r.status);
             el.src = URL.createObjectURL(await r.blob());
-          } catch (_) { el.insertAdjacentHTML('afterend', '<div style="font-size:12px;color:#94A3B8">Recording not available yet</div>'); }
+          } catch (_) { el.insertAdjacentHTML('afterend', '<div class="p365-cd-empty">Recording not available yet</div>'); }
         });
       } catch (e) { body.innerHTML = `<span style="color:#B91C1C">${esc(e.message)}</span>`; }
     }
 
+    // Two switches, one mode at a time: Test Mode ON · Production ON · both OFF (no automated calls).
     async function setPrep365TestMode(on) {
       const st = _p365Auto?.settings;
       if (!st) return;
+      const t = document.getElementById('p365TestModeToggle');
+      if (on) {
+        const prodOn = st.automationOn !== false && !st.testMode;
+        if (!confirm(`Turn Test Mode ON?\n\nOnly students on the Test list (${(st.selectedRecipients || []).length}) will be called automatically.${prodOn ? '\n\nProduction will be switched OFF — queued production calls are cancelled before they dial (calls already in progress are not cut off).' : ''}`)) { t.checked = false; return; }
+        await savePrep365Automation({ testMode: true, automationOn: true }, 'Test Mode ON — only the Test list is called');
+      } else {
+        if (!confirm('Turn Test Mode OFF?\n\nNo automated calls will be made until you turn Test Mode or Production on again. Queued calls are cancelled before they dial.')) { t.checked = true; return; }
+        await savePrep365Automation({ automationOn: false }, 'Test Mode OFF — automation is off, no automated calls');
+      }
+    }
+    async function setPrep365Production(on) {
+      const st = _p365Auto?.settings;
+      if (!st) return;
+      const t = document.getElementById('p365ProdToggle');
       if (!on) {
+        if (!confirm('Turn Production OFF?\n\nNo automated calls will be made to any student or parent until you turn Production (or Test Mode) on again. Queued calls are cancelled before they dial; a call already in progress is not cut off.')) { t.checked = true; return; }
+        await savePrep365Automation({ automationOn: false }, 'Production OFF — automation is off, no automated calls');
+        return;
+      }
+      if (await p365ConfirmProduction()) await savePrep365Automation({ testMode: false, automationOn: true }, 'Production ON — all eligible students');
+      else t.checked = false;
+    }
+    async function p365ConfirmProduction() {
+      const st = _p365Auto?.settings;
+      {
         const enabled = st.enabledReasons;
         const pool = _p365Recipients[st.audience === 'parents' ? 'parents' : 'students'] || [];
         const n = pool.filter(r => r.callable && r.children.some(c => !c.optedOut && (c.categories || c.reasons.map(x => x.code)).some(x => enabled.includes(x)))).length;
         const label = { students: 'students', parents: 'parents', both: 'students (parents only if a student has not improved after the follow-up)' }[st.audience] || 'students';
-        if (!confirm(`Switch to PRODUCTION?\n\nAll ${n} callable ${label} matching the ticked categories (${enabled.length} of 10) will be called automatically, one after another, starting within about 2 minutes (max ${st.dailyLimit} per day, 8 AM–11 PM their local time; the rest carry over to the next day).\n\nThe Test list is kept, so you can switch back at any time.`)) {
-          document.getElementById('p365TestModeToggle').checked = true;
-          return;
-        }
-      } else if (!confirm('Turn Test Mode ON?\n\nOnly students on the Test list will be called automatically. Queued production calls for other students are cancelled before they dial (calls already in progress are not cut off).')) {
-        document.getElementById('p365TestModeToggle').checked = false;
-        return;
+        return confirm(`Turn PRODUCTION ON?\n\nAll ${n} callable ${label} matching the ticked categories (${enabled.length} of 10) will be called automatically, one after another, starting within about 5 minutes (max one call per student per day, 8 AM–11 PM their local time; the rest carry over to the next day).${st.automationOn !== false && st.testMode ? '\n\nTest Mode will be switched OFF.' : ''}\n\nThe Test list is kept, so you can switch back at any time.`);
       }
-      await savePrep365Automation({ testMode: on }, on ? 'Test Mode ON — only the Test list is called' : 'Production mode — all eligible students');
     }
 
     // Test list entries are typed recipients: 's:<student>' or 'p:<parent>'. Checking a
@@ -9479,6 +9579,7 @@
     let _p365TP = { students: [], parents: [], loaded: false, error: null };
     const _p365TPSel = new Set();
     let _p365TPShown = [];
+    const _p365TPLinked = new Map();     // student key → callable parents (student has no phone)
     let _p365ModeShown = null;
     const P365_NEW_DAYS = 7;
     function p365ApplyMode() {
@@ -9544,13 +9645,20 @@
       list.sort((a, b) => (Number(sel.has(b.key)) - Number(sel.has(a.key))) || (Number(recNew(b)) - Number(recNew(a))) || String(a.name).localeCompare(String(b.name)));
       const total = list.length;
       list = list.slice(0, 200);
-      _p365TPShown = list.filter(r => r.callable).map(r => r.key);
+      // No (valid) student phone but a callable linked parent → the reminder goes to the parent.
+      if (!isP) for (const rec of list) {
+        const ps = rec.callable || !['no_phone', 'invalid_phone'].includes(rec.blockedReason) ? [] : (parentsOf.get(String(rec.id)) || []).filter(p => p.callable);
+        if (ps.length) _p365TPLinked.set(rec.key, ps); else _p365TPLinked.delete(rec.key);
+      }
+      const selectable = rec => rec.callable || _p365TPLinked.has(rec.key);
+      _p365TPShown = list.filter(selectable).map(r => r.key);
       const onCount = ((isP ? _p365TP.parents : _p365TP.students) || []).filter(r => sel.has(r.key)).length;
       const fmtDate = iso => (iso ? new Date(iso).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' }) : '—');
       body.innerHTML = list.length ? list.map(rec => {
         const on = sel.has(rec.key);
         const ticked = _p365TPSel.has(rec.key);
-        const box = rec.callable
+        const viaParent = _p365TPLinked.get(rec.key) || null;
+        const box = selectable(rec)
           ? `<input type="checkbox" ${ticked ? 'checked' : ''} onchange="p365TPTick('${esc(rec.key)}', this.checked)" aria-label="Select ${esc(rec.name)}">`
           : `<input type="checkbox" disabled title="${esc(rec.blockedDetail || 'Not callable')}">`;
         const newB = recNew(rec) ? ' <span class="badge chip-blue">NEW</span>' : '';
@@ -9568,11 +9676,13 @@
         return `<tr${on ? ' class="p365-tp-on"' : ''}>
           <td>${box}</td>
           <td><div style="font-weight:600">${esc(rec.name)}${newB}</div><div style="font-size:12px;color:#64748B">${esc(rec.email || '')}</div></td>
-          <td style="white-space:nowrap">${esc(rec.phone || '—')}${rec.callable ? '' : `<div style="font-size:11px;color:#B91C1C">${esc(rec.blockedDetail || 'Not callable')}</div>`}</td>
+          <td style="white-space:nowrap">${esc(rec.phone || '—')}${rec.callable ? '' : viaParent
+            ? `<div style="font-size:11px;color:#B45309;white-space:normal">No student phone — calls go to parent ${esc(viaParent.map(p => `${p.name} ${p.phone}`).join(', '))}</div>`
+            : `<div style="font-size:11px;color:#B91C1C">${esc(rec.blockedDetail || 'Not callable')}</div>`}</td>
           <td style="font-size:12px">${third}</td>
           <td>${p365TPStatus(rec)}</td>
           <td style="font-size:12px">${rel}</td>
-          <td>${on ? '<span class="badge chip-purple">On Test list</span>' : '<span style="color:#94A3B8">—</span>'}</td>
+          <td>${on ? `<span class="badge chip-purple">On Test list</span>${!isP && _p365Auto?.settings?.automationOn !== false ? `<div><button type="button" class="btn btn-secondary btn-sm p365-tp-pbtn" onclick="p365CallAgain('${esc(rec.key)}', this)" title="Call this student again now (Test Mode only)">↻ Call again</button></div>` : ''}` : '<span style="color:#94A3B8">—</span>'}</td>
           <td>${p365AutoCellFor(_p365Auto?.recipients?.[rec.key] || null)}</td>
         </tr>`;
       }).join('') : `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:28px">No ${kind} match.</td></tr>`;
@@ -9585,7 +9695,8 @@
     function p365TestPickAll(on) { for (const k of _p365TPShown) on ? _p365TPSel.add(k) : _p365TPSel.delete(k); renderP365TestPick(); }
     function p365TestPickClear() { _p365TPSel.clear(); renderP365TestPick(); }
     async function p365TestPickApply(add) {
-      const keys = [..._p365TPSel];
+      // A student without a phone is reached through their parent: add / remove the parent too.
+      const keys = [...new Set([..._p365TPSel].flatMap(k => [k, ...(_p365TPLinked.get(k) || []).map(p => p.key)]))];
       if (!keys.length) { toast('Tick at least one row first', 'warning'); return; }
       const cur = _p365Auto?.settings?.selectedRecipients || [];
       let next, msg;
@@ -9603,6 +9714,16 @@
       _p365TPSel.clear();
       await savePrep365Automation({ selectedRecipients: next }, msg);
       renderP365TestPick();
+    }
+    async function p365CallAgain(key, btn) {
+      if (btn) btn.disabled = true;
+      try {
+        await fetchJson('/api/prep365/automation/call-again', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) });
+        toast('Calling again — the call is queued within about a minute (calling hours apply)', 'success');
+        setTimeout(() => loadPrep365Automation(), 8000);
+      } catch (e) {
+        toast('❌ ' + e.message, 'error');
+      } finally { if (btn) btn.disabled = false; }
     }
     async function p365TPToggleKey(key) {
       const cur = _p365Auto?.settings?.selectedRecipients || [];
@@ -9661,7 +9782,7 @@
           <td>${r.syncStatus ? `<span class="p365-sync ${esc(r.syncStatus)}" title="${esc(r.syncError || '')}">${SYNC[r.syncStatus] || esc(r.syncStatus)}</span>` : '—'}</td>
           <td>${r.durationSeconds ? r.durationSeconds + 's' : '—'}</td>
           <td>${r.cost != null ? '$' + Number(r.cost).toFixed(4) : '—'}</td>
-          <td>${r.recordingUrl ? `<a href="${esc(r.recordingUrl)}" target="_blank" rel="noopener">▶ Play</a>` : '—'}</td>
+          <td style="white-space:nowrap">${r.recordingUrl || r.hasTranscript ? `<button type="button" class="bl-pill-btn" onclick="openPrep365Call('${esc(r.id)}')">${[r.recordingUrl ? '▶ Play' : '', r.hasTranscript ? '📝 Transcript' : ''].filter(Boolean).join(' · ')}</button>` : '—'}</td>
           <td><button type="button" class="bl-pill-btn" onclick="openPrep365Call('${esc(r.id)}')">Details</button></td>
         </tr>`;
       }).join('');
@@ -9673,6 +9794,7 @@
       try {
         const r = await fetchJson('/api/prep365/automation/run', { method: 'POST' });
         if (r.skipped) toast('A check is already running', 'info');
+        else if (r.off) toast('Automation is OFF — turn on Test Mode or Production first. No calls were made.', 'warning');
         else if (!r.ok) toast('Check did not run: ' + r.reason, 'error');
         else toast(`Check done: ${r.called || 0} call(s) queued${r.dryRun ? ' (dry run)' : ''}, ${r.counts?.waiting || 0} waiting`, 'success');
       } catch (e) { toast('❌ ' + e.message, 'error'); }

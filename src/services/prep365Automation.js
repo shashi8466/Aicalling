@@ -58,7 +58,8 @@ const OPEN_REQUEST = ['accepted', 'deferred'];
 const REQUEST_TTL_MS = 7 * 86400000;
 const DIAL_RETRY_MS = 30 * 60 * 1000;             // provider refused (never rang) → retry
 const MAX_STUDENT_ROUNDS = 1000;                  // 'students' audience: keep following up until the work is done
-const STUDENT_CALLS_PER_DAY = 1;                  // hard rule: max ONE automated call per student per local day
+const STUDENT_CALLS_PER_DAY = 1;                  // Production hard rule: max ONE automated call per student per local day
+const TEST_CALLS_PER_DAY = 100;                   // Test Mode: effectively no daily limit (Test-list recipients only)
 const ACTIVE_STAGES = ['student_calling', 'monitoring', 'escalated', 'parent_monitoring', 'needs_counselor'];
 const COUNTED = r => r.outcome !== 'cancelled' && !(r.outcome === 'failed' && !r.telnyx_call_id);   // attempts that rang or are in flight
 
@@ -76,6 +77,9 @@ const fmtLocal = (when, zone) => moment(when).tz(zone || LIMIT_ZONE).format('ddd
 function toSettings(row) {
   return {
     testMode: row.test_mode !== false,
+    // Master switch (Test Mode ON / Production ON / both OFF). Stored in the legacy, otherwise
+    // unused column student_attempts_per_day: 0 = automation OFF (no automated calls at all).
+    automationOn: row.student_attempts_per_day !== 0,
     audience: AUDIENCES.includes(row.audience) ? row.audience : 'students',
     selectedRecipients: (row.selected_recipients || []).map(String),
     // Never configured → all categories (previous behaviour). An empty selection → nobody (fail closed).
@@ -85,8 +89,9 @@ function toSettings(row) {
     waitMinutes: row.wait_minutes || 120,
     dailyLimit: row.daily_limit ?? 100,
     retryMinutes: row.retry_minutes || 150,
-    // Test Mode "fast timers" relax the daily rule so a whole cycle can be checked in minutes.
-    studentAttemptsPerDay: row.test_mode && row.test_fast_timers ? 5 : STUDENT_CALLS_PER_DAY,
+    // Production: max ONE automated call per student per local day. Test Mode: no daily limit
+    // (the admin can "Call again" a Test-list student as often as needed).
+    studentAttemptsPerDay: row.test_mode !== false ? TEST_CALLS_PER_DAY : STUDENT_CALLS_PER_DAY,
     recheckHours: row.recheck_hours || 48,
     parentAttemptsPerDay: row.parent_attempts_per_day || 1,
     parentMaxCalls: row.parent_max_calls || 3,
@@ -114,13 +119,20 @@ function timers(settings) {
     retryAt: (phone, now) => (fast ? new Date(now.getTime() + 3 * 60000) : CW.nextLocalMorning(phone, now)),
     recheckMs: fast ? 5 * 60000 : settings.recheckHours * 3600000,
     parentRetryAt: (phone, now) => (fast ? new Date(now.getTime() + 5 * 60000) : CW.nextLocalMorning(phone, now)),
-    parentPerDay: fast ? settings.parentMaxCalls : settings.parentAttemptsPerDay,
+    parentPerDay: settings.testMode ? TEST_CALLS_PER_DAY : settings.parentAttemptsPerDay,
   };
 }
 
 // Who may be called (backend-enforced; the dashboard only displays this).
 const studentAllowed = (settings, key) => (settings.testMode ? settings.selectedRecipients.includes(key) : ['students', 'both'].includes(settings.audience));
 const parentAllowed = (settings, key) => (settings.testMode ? settings.selectedRecipients.includes(key) : ['parents', 'both'].includes(settings.audience));
+/** Production: a parent call that exists only because each child has no (valid) phone — allowed for any audience. */
+async function parentFallbackOk(settings, studentIds) {
+  const ids = (studentIds || []).map(String).filter(Boolean);
+  if (settings.testMode || !ids.length) return false;
+  const states = await loadStates(ids.map(id => 's:' + id));
+  return ids.every(id => { const s = states.get('s:' + id); return s && s.stage === 'escalated' && s.flow?.phoneFallback; });
+}
 
 async function audit(action, details, actor) {
   await supabase.from('prep365_automation_audit').insert({
@@ -149,6 +161,7 @@ async function updateSettings(patch, actor) {
   if (!current) throw err('Automation is not set up yet. Run supabase/migration_prep365_automation.sql, _v2.sql and _v3.sql in Supabase.', 503);
   const row = {};
   if (patch.testMode !== undefined) row.test_mode = Boolean(patch.testMode);
+  if (patch.automationOn !== undefined) row.student_attempts_per_day = patch.automationOn ? 1 : 0;
   if (patch.testFastTimers !== undefined) row.test_fast_timers = Boolean(patch.testFastTimers);
   if (patch.audience !== undefined) {
     if (!AUDIENCES.includes(patch.audience)) throw err('audience must be students, parents or both', 400);
@@ -185,6 +198,7 @@ async function updateSettings(patch, actor) {
 
   const details = {};
   if (row.test_mode !== undefined && row.test_mode !== current.testMode) details.mode = row.test_mode ? 'test' : 'production';
+  if (next.automationOn !== current.automationOn) details.automation = next.automationOn ? 'on' : 'off';
   if (row.audience && row.audience !== current.audience) details.audience = row.audience;
   const added = next.selectedRecipients.filter(k => !current.selectedRecipients.includes(k));
   const removed = current.selectedRecipients.filter(k => !next.selectedRecipients.includes(k));
@@ -198,17 +212,22 @@ async function updateSettings(patch, actor) {
   if (row.test_fast_timers !== undefined) details.testFastTimers = row.test_fast_timers;
   const categoriesChanged = row.enabled_reasons !== undefined && JSON.stringify([...row.enabled_reasons].sort()) !== JSON.stringify([...current.enabledReasons].sort());
   if (categoriesChanged) details.enabledReasons = row.enabled_reasons;
-  const action = details.mode ? (details.mode === 'test' ? 'test_mode_on' : 'test_mode_off') : 'settings_updated';
+  // 'production_on' also starts the 5-minute grace before the first production call (see runOnce).
+  const action = details.automation === 'off' ? 'automation_off'
+    : !next.testMode && (details.mode === 'production' || details.automation === 'on') ? 'production_on'
+    : details.mode === 'test' || (details.automation === 'on' && next.testMode) ? 'test_mode_on'
+    : details.mode === 'production' ? 'test_mode_off' : 'settings_updated';
   await audit(action, details, actor);
   logger.info(`[P365-AUTO] settings changed by ${actor?.email || actor?.id || 'unknown'}: ${JSON.stringify(details)}`);
 
   // Re-added to the Test list → start a fresh check of their CURRENT activity
   // (the daily attempt limit still applies — it is counted from the call ledger).
-  if (next.testMode && added.length) await resetForRetest(added).catch(e => logger.warn('[P365-AUTO] reset failed: ' + e.message));
+  if (next.automationOn && next.testMode && added.length) await resetForRetest(added).catch(e => logger.warn('[P365-AUTO] reset failed: ' + e.message));
   await reconcileQueued(next).catch(e => logger.warn('[P365-AUTO] reconcile failed: ' + e.message));
-  if (next.testMode && next.selectedRecipients.length && (added.length || details.mode === 'test')) runSoon('test-list:' + (actor?.email || 'admin'), 2000);
+  if (!next.automationOn) return next;
+  if (next.testMode && next.selectedRecipients.length && (added.length || details.mode === 'test' || details.automation === 'on')) runSoon('test-list:' + (actor?.email || 'admin'), 2000);
   if (categoriesChanged && (!next.testMode || next.selectedRecipients.length)) runSoon('categories:' + (actor?.email || 'admin'), 2000);
-  if (!next.testMode && (details.mode === 'production' || details.audience)) runSoon('production:' + (actor?.email || 'admin'), 2000);
+  if (!next.testMode && (details.mode === 'production' || details.audience || details.automation === 'on')) runSoon('production:' + (actor?.email || 'admin'), 2000);
   return next;
 }
 
@@ -221,6 +240,28 @@ async function resetForRetest(keys) {
     await supabase.from('prep365_automation_students').update({ status: 'waiting', status_detail: 'Added to the Test list — checking now', updated_at: new Date().toISOString() })
       .in('student_id', parentKeys);
   }
+}
+
+/**
+ * TEST MODE ONLY — "Call again": start a fresh episode for one Test-list student so the
+ * automation calls them again within about a minute (same queue, same rules and calling
+ * hours, no daily limit in Test Mode). Production never allows this.
+ */
+async function callAgain(key, actor) {
+  const settings = await getSettings();
+  if (!settings) throw err('Automation is not set up', 503);
+  if (!settings.testMode || !settings.automationOn) throw err('"Call again" works only while Test Mode is ON', 403);
+  key = String(key || '');
+  if (keyType(key) !== 'student') throw err('Choose a student', 400);
+  if (!settings.selectedRecipients.includes(key)) throw err('Add this student to the Test list first', 400);
+  const { data: busy } = await supabase.from('prep365_automation_calls').select('id')
+    .eq('student_id', key).in('outcome', ['queued', 'calling']).limit(1);
+  if (busy && busy.length) throw err('A call to this student is already queued or in progress', 409);
+  await resetForRetest([key]);
+  await audit('test_call_again', { recipient: key }, actor);
+  logger.info(`[P365-AUTO] Test Mode: ${actor?.email || 'admin'} asked to call ${key} again`);
+  runSoon('call-again:' + key, 1500);
+  return { ok: true };
 }
 
 /** Run a check in a few seconds (debounced); retried if a run is already in progress. */
@@ -361,6 +402,8 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
     const now = startedAt;
     const iso = now.toISOString();
     await reconcileStale(now).catch(e => logger.warn('[P365-AUTO] stale-call recovery failed: ' + e.message));
+    // OFF (Test Mode and Production both off): data refresh + bookkeeping only — never a call.
+    if (!settings.automationOn) return finishRun({ ok: true, off: true, called: 0, reason: 'automation is OFF (Test Mode and Production are both off)', startedAt, trigger, counts: {} });
     const { students, parents } = await currentRecipients({ testMode: settings.testMode });
     const [states, live, requests, att] = await Promise.all([
       loadStates(), prep365Calling.getRecipientCallState(), loadOpenRequests(now), attemptCounts(now),
@@ -372,7 +415,7 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
     let productionSince = 0;
     if (mode === 'production') {
       const { data: sw } = await supabase.from('prep365_automation_audit').select('created_at')
-        .eq('action', 'test_mode_off').order('created_at', { ascending: false }).limit(1);
+        .in('action', ['test_mode_off', 'production_on']).order('created_at', { ascending: false }).limit(1);
       productionSince = sw && sw[0] ? Date.parse(sw[0].created_at) + 5 * 60000 : 0;
     }
     const parentsByStudent = new Map();
@@ -526,6 +569,7 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
       const parentPath = settings.audience === 'students' ? false
         : mode === 'test' ? cands.length > 0 : ['parents', 'both'].includes(settings.audience);
       const studentOut = rec.blockedReason === 'opted_out' || rec.blockedReason === 'do_not_contact';
+      const noStudentPhone = rec.blockedReason === 'no_phone' || rec.blockedReason === 'invalid_phone';
       // `again` = re-escalation after a parent call: parent attempts keep counting toward parent_max_calls.
       const escalate = (direct, again = false) => {
         st.stage = 'escalated'; st.escalation_status = 'pending'; st.recheck_at = null;
@@ -545,6 +589,11 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
           if (directOk && !studentOut && !inWait) escalate(true);
           else if (directOk && inWait) { st.status = 'waiting'; st.status_detail = `SMS window — parent call from ${fmtLocal(Date.parse(st.attention_since) + waitMs)}`; counts.waiting++; }
           else { st.status = 'not_selected'; st.status_detail = mode === 'test' ? 'Not on the Test list' : `Production calls: ${settings.audience}`; if (req) await setRequest(req.request_id, { status: 'rejected', reason: st.status_detail }); }
+        } else if (noStudentPhone && cands.length && !inWait && !studentOut) {
+          // No (valid) student phone, but a linked parent has one → remind through the parent
+          // (any audience; at least one number is enough). Test Mode: the parent must be on the Test list.
+          escalate(true);
+          flow.phoneFallback = true;
         } else if (inWait) {
           st.status = 'waiting'; st.status_detail = `Rechecking at ${fmtLocal(Date.parse(st.attention_since) + waitMs)} (SMS window)`; counts.waiting++;
           st.next_action_at = new Date(Date.parse(st.attention_since) + waitMs).toISOString();
@@ -569,7 +618,7 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
         } else if (studentOut) {
           st.stage = 'needs_counselor'; st.escalation_status = 'cancelled';
         } else if (st.stage === 'parent_monitoring') {
-          if (flow.parentAttempts < settings.parentMaxCalls && cands.length) escalate(flow.direct, true);
+          if (flow.parentAttempts < (flow.phoneFallback ? MAX_STUDENT_ROUNDS : settings.parentMaxCalls) && cands.length) escalate(flow.direct, true);
           else { st.stage = 'needs_counselor'; st.escalation_status = cands.length ? 'exhausted' : 'no_parent'; }
         } else if (parentPath && cands.length) {
           escalate(false);
@@ -650,7 +699,10 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
         stage: 'escalated', next_action_at: nextTry, recheck_at: null, escalation_status: 'pending', flow: prev?.flow || {},
       };
       const anyFollowUp = escalatedKids.some(k => (next.get('s:' + k.student?.id)?.flow?.parentAttempts || 0) > 0);
-      if (!parentAllowed(settings, rec.key)) {
+      // Production: a parent reached only because the child has no phone is allowed for any audience.
+      const fallbackOnly = !req && escalatedKids.length > 0 && escalatedKids.every(k => next.get('s:' + k.student?.id)?.flow?.phoneFallback);
+      const pAllowed = parentAllowed(settings, rec.key) || (mode === 'production' && fallbackOnly);
+      if (!pAllowed) {
         st.status = 'not_selected'; st.status_detail = mode === 'test' ? 'Not on the Test list' : `Production calls: ${settings.audience}`;
         if (req) await setRequest(req.request_id, { status: 'rejected', reason: st.status_detail });
       } else if (prev && prev.status === 'dial_failed' && now - Date.parse(prev.updated_at) < DIAL_RETRY_MS) {
@@ -665,7 +717,7 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
           due.push({ rec, kids: escalatedKids, st, req, ...g, stage: anyFollowUp ? 'parent_followup' : 'parent_escalation' });
         } else if (req && st.status === 'deferred' && req.status !== 'deferred') await setRequest(req.request_id, { status: 'deferred', reason: st.status_detail });
       }
-      if (parentAllowed(settings, rec.key)) counts.inScope++;
+      if (pAllowed) counts.inScope++;
       next.set(rec.key, st);
     }
 
@@ -829,8 +881,11 @@ async function checkBeforeDial(lead) {
     const type = keyType(key);
     const settings = await getSettings();
     if (!settings) return { ok: false, reason: 'automation not set up' };
+    if (!settings.automationOn) return { ok: false, reason: 'automation is OFF' };
     if (type === 'student' && !studentAllowed(settings, key)) return { ok: false, reason: settings.testMode ? 'not on the Test list' : `production calls: ${settings.audience}` };
-    if (type === 'parent' && !parentAllowed(settings, key)) return { ok: false, reason: settings.testMode ? 'not on the Test list' : `production calls: ${settings.audience}` };
+    if (type === 'parent' && !parentAllowed(settings, key) && !(await parentFallbackOk(settings, lead.qualification?.prep365StudentIds))) {
+      return { ok: false, reason: settings.testMode ? 'not on the Test list' : `production calls: ${settings.audience}` };
+    }
     if (['do-not-call', 'do-not-contact'].includes(lead.status)) return { ok: false, reason: 'Do-Not-Contact' };
 
     const { byKey } = await currentRecipients({ testMode: settings.testMode });
@@ -1098,7 +1153,7 @@ async function advanceCycle(row, outcome, settings, now) {
         recheck_at: new Date(now.getTime() + T.recheckMs).toISOString() });
       patch.next_action_at = patch.recheck_at;
       patch.status_detail = `Parent informed — progress recheck ${fmtLocal(patch.recheck_at)}`;
-    } else if (flow.parentAttempts >= settings.parentMaxCalls) {
+    } else if (flow.parentAttempts >= (flow.phoneFallback ? MAX_STUDENT_ROUNDS : settings.parentMaxCalls)) {
       Object.assign(patch, { stage: 'needs_counselor', escalation_status: 'exhausted', status: 'needs_counselor', next_action_at: null,
         status_detail: `Parent not reached after ${flow.parentAttempts} attempts — needs a counselor` });
     } else {
@@ -1155,8 +1210,10 @@ async function reconcileQueued(settings) {
     for (const j of (detail?.jobs || []).filter(j => j.state === 'queued')) {
       const { data: lead } = await supabase.from('leads').select('id, qualification').eq('id', j.leadId).maybeSingle();
       const key = lead ? leadKey(lead) : '';
-      let allowed = key && (keyType(key) === 'parent' ? parentAllowed(settings, key) : studentAllowed(settings, key));
-      let why = 'mode/selection changed';
+      let allowed = settings.automationOn !== false && key && (keyType(key) === 'parent'
+        ? (parentAllowed(settings, key) || await parentFallbackOk(settings, lead?.qualification?.prep365StudentIds))
+        : studentAllowed(settings, key));
+      let why = settings.automationOn === false ? 'automation switched OFF' : 'mode/selection changed';
       if (allowed && byKey) {
         const rec = byKey.get(key);
         const ids = (lead.qualification?.prep365StudentIds || []).map(String);
@@ -1424,7 +1481,42 @@ async function getResults({ since = null, limit = 500 } = {}) {
 async function getCall(id) {
   const { data, error } = await supabase.from('prep365_automation_calls').select('*').eq('id', id).maybeSingle();
   if (error) throw new Error(error.message);
-  return data ? { ...toRecord(data), recipientKey: data.student_id, syncStatus: data.sync_status, syncError: data.sync_error, syncedAt: data.synced_at, syncAttempts: data.sync_attempts } : null;
+  if (!data) return null;
+  return { ...toRecord(data), recipientKey: data.student_id, syncStatus: data.sync_status, syncError: data.sync_error, syncedAt: data.synced_at, syncAttempts: data.sync_attempts,
+    queuedAt: data.queued_at, answeredAt: data.answered_at || null, cost: data.cost ?? null, ...(await scriptFor(data)) };
+}
+
+/**
+ * What Annie says on this call (admin view only — not sent to Prep365).
+ *  - Delivered announcement: the transcript IS the script (exact).
+ *  - Otherwise rebuilt from the call's lead. It is exact while that lead's latest
+ *    attempt is still this call; once the lead is reused for a later call it is
+ *    rebuilt from newer data and flagged `scriptExact: false`.
+ * Interactive calls (parents / manual) return the opening line; the transcript
+ * holds the rest of the conversation.
+ */
+async function scriptFor(row) {
+  const tr = String(row.transcript || '');
+  if (/^Annie: /.test(tr) && !/\n(Caller|User|Student|Parent):/i.test(tr)) {
+    return { scriptKind: 'announcement', script: tr.replace(/^Annie:\s*/, ''), scriptExact: true };
+  }
+  try {
+    if (!row.lead_id) return {};
+    const { data: l } = await supabase.from('leads').select('full_name, phone, qualification, call_attempts').eq('id', row.lead_id).maybeSingle();
+    if (!l) return {};
+    const lead = { fullName: l.full_name, phone: l.phone, qualification: l.qualification || {} };
+    const attempts = Array.isArray(l.call_attempts) ? l.call_attempts : [];
+    const last = attempts[attempts.length - 1];
+    const exact = ['queued', 'calling'].includes(row.outcome) || Boolean(row.telnyx_call_id && last?.callSid === row.telnyx_call_id);
+    const reg = require('../campaigns/registry');
+    if (reg.isPrep365Announcement(lead)) return { scriptKind: 'announcement', script: reg.prep365Announcement(lead).text, scriptExact: exact };
+    const camp = reg.CAMPAIGNS['prep365-retention'];
+    const opener = camp?.opener ? camp.opener(lead) : '';
+    return opener ? { scriptKind: 'conversation', script: opener, scriptExact: exact } : {};
+  } catch (e) {
+    logger.warn('[P365-AUTO] could not rebuild call script: ' + e.message);
+    return {};
+  }
 }
 
 // ── Prep365 sync (push, idempotent, retried — never re-dials) ───────────────
@@ -1618,6 +1710,7 @@ async function getStatus() {
     recordingUrl: c.recording_url, cost: c.cost, currency: c.currency, failureReason: c.failure_reason || c.detail || null, retryCount: c.retry_count || 0,
     attemptNo: c.attempt_no || 1, stage: c.stage, summary: c.ai_summary || '', followUpType: c.follow_up_type, nextFollowUpAt: c.next_follow_up_at,
     syncStatus: c.sync_status || null, syncError: c.sync_error || null,
+    hasTranscript: Boolean(c.transcript && String(c.transcript).trim()),
   }));
   return {
     settings, dryRun: isDryRun(), fastTimers: timers(settings).fast, lastRun, usedToday, recipients, history,
@@ -1661,7 +1754,7 @@ function stop() { if (timer) clearInterval(timer); if (syncTimer) clearInterval(
 
 module.exports = {
   RUN_SOURCE, ALL_REASONS, REASON_LABELS, AUDIENCES, STAGE_LABELS,
-  getSettings, updateSettings, runOnce, getStatus, checkBeforeDial, onCancelled, onAdminStop, liveDetails, onDialFailed, onCallTerminal, reconcileQueued,
+  getSettings, updateSettings, callAgain, runOnce, getStatus, checkBeforeDial, onCancelled, onAdminStop, liveDetails, onDialFailed, onCallTerminal, reconcileQueued,
   receiveRequest, getResults, getCallHistory, getCall, syncPending, retrySync, toRecord, signatureOf,
   recordManualCall, attachLead, cancelManual, onRecording, getRecording, start, stop,
   _internal: { toSettings, timers, followUpFor, announcementRecord, ensureRecording, toRecord, postToPrep365 },   // offline tests only
