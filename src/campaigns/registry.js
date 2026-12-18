@@ -365,7 +365,7 @@ function prep365Announcement(lead) {
     ].filter(Boolean).join(' ');
     const points = ['TEST check-in — nothing pending'];
     if (plan) points.push(`Custom Prep: ${plan.planName || 'plan'} ${Math.round(plan.percentComplete)}% complete`);
-    return { text, points, followUp: false };
+    return { text, points, followUp: false, sentences: [planLine].filter(Boolean), testCheckin: true };
   }
   const topicsOf = list => { const seen = new Set(); return list.flatMap(p => recentMissed(p)).filter(t => !seen.has(t.topic) && seen.add(t.topic)); };
   const sentences = [], points = [];
@@ -430,7 +430,26 @@ function prep365Announcement(lead) {
     'If you are facing any difficulties completing these activities, please let us know so we can help you.',
     `Thank you, ${first}. All the best with your preparation!`,
   ].join(' ');
-  return { text, points, followUp };
+  return { text, points, followUp, sentences };
+}
+
+/**
+ * Short voicemail version of the announcement (left after the beep when the student
+ * does not pick up). Same facts, fewer of them: at most the first two pending items.
+ */
+function prep365Voicemail(lead) {
+  const a = prep365Announcement(lead);
+  const q = lead?.qualification || {};
+  const first = speakName((q.prep365StudentName || lead.fullName || 'there').split(' ')[0]);
+  const text = a.testCheckin
+    ? [`Hi ${first}, this is Annie, your AI assistant from ${BRAND}.`, 'This is a test call from Prep365.',
+       'Your assigned Prep365 activities are up to date. Great work!', ...a.sentences,
+       'All the best with your preparation. Goodbye!'].join(' ')
+    : [`Hi ${first}, this is Annie, your AI assistant from ${BRAND}, with a quick reminder about your Prep365 preparation.`,
+       ...a.sentences.slice(0, 2),
+       'Please log in to your Prep365 account and complete these activities as soon as you can.',
+       'If you need any help, please let us know. Thank you, and all the best with your preparation!'].join(' ');
+  return { text, points: a.points };
 }
 
 // ── Campaign definitions ────────────────────────────────────────────────────
@@ -1149,4 +1168,4 @@ function defaultTypes() {
   return Object.keys(CAMPAIGNS);
 }
 
-module.exports = { getCampaign, defaultTypes, fillPlaceholders, hasScriptOverride, prep365Facts, prep365StudentScript, prep365Announcement, isPrep365Announcement, DEFAULT_TYPE, CAMPAIGNS, CALL_TYPES, PLACEHOLDERS, PREP365_PLACEHOLDERS };
+module.exports = { getCampaign, defaultTypes, fillPlaceholders, hasScriptOverride, prep365Facts, prep365StudentScript, prep365Announcement, prep365Voicemail, isPrep365Announcement, DEFAULT_TYPE, CAMPAIGNS, CALL_TYPES, PLACEHOLDERS, PREP365_PLACEHOLDERS };

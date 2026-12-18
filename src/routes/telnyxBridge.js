@@ -85,13 +85,33 @@ router.post('/', async (req, res) => {
         play_beep: false
       }).catch(e => logger.warn(`[CALL] Telnyx record_start warning: ${e.message}`));
 
-      // Trigger the start of the Twilio webhook flow
-      await driveTwilioFlow(callControlId, state, `/webhook/call/start`);
+      // Prep365 automated student announcements: wait briefly for answering-machine
+      // detection, so a voicemail gets a message after the beep instead of Annie
+      // talking over the greeting. People hear the reminder after <= AMD_WAIT_MS.
+      const vmLead = await voicemailLeadFor(state);
+      if (vmLead) {
+        state.vmLead = vmLead;
+        state.awaitAmd = true;
+        if (state.amdResult) await onAmdResult(callControlId, state);
+        else state.amdTimer = setTimeout(() => {
+          if (!state.awaitAmd) return;
+          state.awaitAmd = false;
+          logger.info(`[CALL] No AMD result within ${AMD_WAIT_MS} ms — starting the reminder`);
+          startFlow(callControlId, state);
+        }, AMD_WAIT_MS);
+      } else {
+        // Trigger the start of the Twilio webhook flow
+        await startFlow(callControlId, state);
+      }
 
     } else if (eventType === 'call.machine.premium.detection.ended' || eventType === 'call.machine.detection.ended') {
       state.amdResult = payload.result || '';
       logger.info(`[CALL] AMD result for call_control_id=${callControlId}: ${state.amdResult}`);
       telnyxBilling.onAmd({ callControlId, result: state.amdResult });
+      if (state.awaitAmd) await onAmdResult(callControlId, state);
+    } else if (eventType === 'call.machine.premium.greeting.ended' || eventType === 'call.machine.greeting.ended') {
+      logger.info(`[CALL] Voicemail greeting ended for call_control_id=${callControlId}: ${payload.result || ''}`);
+      if (state.awaitBeep) await leaveVoicemail(callControlId, state);
     } else if (eventType === 'call.speak.started' || eventType === 'call.playback.started') {
       logger.info(`[CALL] TTS started for call_control_id=${callControlId}`);
     } else if (eventType === 'call.speak.ended' || eventType === 'call.playback.ended') {
@@ -134,6 +154,8 @@ router.post('/', async (req, res) => {
       endedCalls.add(callSessionId);
       setTimeout(() => endedCalls.delete(callSessionId), 10 * 60 * 1000);
       if (state.gatherTimeout) clearTimeout(state.gatherTimeout);
+      clearTimeout(state.amdTimer); clearTimeout(state.beepTimer);
+      state.awaitAmd = false; state.awaitBeep = false;
       state.isGathering = false;
       state.ended = true;
 
@@ -168,12 +190,76 @@ router.post('/', async (req, res) => {
         CallStatus: mappedStatus,
         CallDuration: String(duration),
         AnsweredBy: answeredBy,
+        ...(state.voicemailLeft ? { VoicemailLeft: '1' } : {}),
       });
     }
   } catch (err) {
     logger.error('Telnyx Bridge error:', err);
   }
 });
+
+// ── Voicemail message for Prep365 student reminders ─────────────────────────
+const AMD_WAIT_MS = Number(process.env.PREP365_AMD_WAIT_MS) || 4500;    // max wait for "human or machine?"
+const BEEP_WAIT_MS = Number(process.env.PREP365_BEEP_WAIT_MS) || 25000; // max wait for the voicemail beep
+
+/** The lead, if this call is an automated Prep365 student announcement (else null). */
+async function voicemailLeadFor(state) {
+  try {
+    if (process.env.PREP365_VOICEMAIL === 'off') return null;
+    const leadId = state.params?.leadId;
+    if (!leadId) return null;
+    const supabase = require('../db/supabase');
+    const { data } = await supabase.from('leads').select('full_name, phone, qualification').eq('id', leadId).maybeSingle();
+    if (!data) return null;
+    const lead = { fullName: data.full_name, phone: data.phone, qualification: data.qualification || {} };
+    return require('../campaigns/registry').isPrep365Announcement(lead) ? lead : null;
+  } catch (e) {
+    logger.warn(`[CALL] voicemail check failed: ${e.message}`);
+    return null;
+  }
+}
+
+function startFlow(callControlId, state) {
+  if (state.flowStarted) return;
+  state.flowStarted = true;
+  clearTimeout(state.amdTimer);
+  return driveTwilioFlow(callControlId, state, `/webhook/call/start`);
+}
+
+/** AMD answered while we were holding the reminder: person → reminder, machine → wait for the beep. */
+async function onAmdResult(callControlId, state) {
+  state.awaitAmd = false;
+  clearTimeout(state.amdTimer);
+  if (/^machine/i.test(state.amdResult || '')) {
+    logger.info(`[CALL] Voicemail reached — waiting for the beep to leave the Prep365 reminder`);
+    state.awaitBeep = true;
+    state.beepTimer = setTimeout(() => leaveVoicemail(callControlId, state), BEEP_WAIT_MS);
+    return;
+  }
+  await startFlow(callControlId, state);
+}
+
+/** Speak the short voicemail reminder, then hang up (see hangupAfterSpeak). */
+async function leaveVoicemail(callControlId, state) {
+  if (!state.awaitBeep || state.ended || state.flowStarted) return;
+  state.awaitBeep = false;
+  state.flowStarted = true;
+  clearTimeout(state.beepTimer);
+  let text = '';
+  try { text = require('../campaigns/registry').prep365Voicemail(state.vmLead).text; } catch (e) { logger.warn(`[CALL] voicemail text failed: ${e.message}`); }
+  if (!text) { await hangupCall(callControlId); return; }
+  state.isGathering = false;
+  state.redirectUrl = null;
+  state.hangupAfterSpeak = true;
+  state.voicemailLeft = true;
+  logger.info(`[CALL] Leaving Prep365 voicemail for call_control_id=${callControlId}`);
+  try {
+    await telnyxPost(`/calls/${callControlId}/actions/speak`, { payload: toSsml(text), payload_type: 'ssml', voice: 'Polly.Joanna-Neural', language: 'en-US' });
+  } catch (_) {
+    try { await telnyxPost(`/calls/${callControlId}/actions/speak`, { payload: text, voice: 'Polly.Joanna-Neural', language: 'en-US' }); }
+    catch (e) { state.voicemailLeft = false; await hangupCall(callControlId); }
+  }
+}
 
 // A hangup can race with the caller hanging up first — Telnyx then rejects the
 // command, which is harmless.

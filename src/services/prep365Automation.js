@@ -1047,6 +1047,7 @@ async function onCallTerminal(lead, attempt, info = {}) {
     if (!row) return;
     const raw = String(info.status || attempt?.status || '').toLowerCase();
     const machine = /machine|fax|voicemail/i.test(info.answeredBy || '');
+    const vmLeft = machine && Boolean(info.voicemailLeft);   // Annie left the reminder after the beep
     const outcome = raw === 'completed' && !machine ? 'completed'
       : ['no-answer', 'no_answer', 'busy', 'canceled'].includes(raw) || machine ? 'no_answer'
       : 'failed';
@@ -1059,12 +1060,12 @@ async function onCallTerminal(lead, attempt, info = {}) {
       answered_at: outcome === 'completed' ? (attempt?.answeredAt || new Date(ended - dur * 1000).toISOString()) : null,
       answered_by: machine ? 'voicemail' : outcome === 'completed' ? 'human' : 'unknown',
       recording_url: row.recording_url || attempt?.recordingUrl || null,   // keep a stored copy if it arrived first
-      failure_reason: outcome === 'failed' ? (attempt?.error || raw || 'failed') : (machine ? 'voicemail' : null),
+      failure_reason: outcome === 'failed' ? (attempt?.error || raw || 'failed') : (machine ? (vmLeft ? 'voicemail — reminder message left' : 'voicemail') : null),
       started_at: row.started_at || attempt?.startTime || null,
       // Give the call flow ~90 s to save the transcript / summary / recording, then sync.
       sync_status: callId ? 'pending' : 'skipped', sync_next_at: new Date(ended.getTime() + 90000).toISOString(), sync_attempts: 0,
     };
-    Object.assign(patch, await announcementRecord(lead, outcome, machine));
+    Object.assign(patch, await announcementRecord(lead, outcome, machine, vmLeft));
     // Follow-up plan for this call (also shown in Prep365).
     let settings = null;
     if (row.mode !== 'manual') settings = await getSettings();
@@ -1082,7 +1083,7 @@ async function onCallTerminal(lead, attempt, info = {}) {
  * One-way announcement calls have no conversation: the transcript is the
  * reminder Annie read, and the summary says what it covered.
  */
-async function announcementRecord(lead, outcome, machine) {
+async function announcementRecord(lead, outcome, machine, vmLeft = false) {
   try {
     const reg = require('../campaigns/registry');
     let l = lead;
@@ -1093,6 +1094,14 @@ async function announcementRecord(lead, outcome, machine) {
     if (!l || !reg.isPrep365Announcement(l)) return {};
     const a = reg.prep365Announcement(l);
     const delivered = outcome === 'completed' && !machine;
+    if (vmLeft) {
+      const vm = reg.prep365Voicemail(l);
+      return {
+        transcript: `Annie (voicemail): ${vm.text}`,
+        ai_summary: `No answer — Annie left a voicemail reminder: ${vm.points.join('; ')}.`,
+        key_points: vm.points, response: '', issues: [],
+      };
+    }
     return {
       transcript: delivered ? `Annie: ${a.text}` : '',
       ai_summary: delivered ? `One-way reminder delivered${a.followUp ? ' (follow-up)' : ''}: ${a.points.join('; ')}.`
@@ -1497,6 +1506,7 @@ async function getCall(id) {
  */
 async function scriptFor(row) {
   const tr = String(row.transcript || '');
+  if (/^Annie \(voicemail\): /.test(tr)) return { scriptKind: 'voicemail', script: tr.replace(/^Annie \(voicemail\):\s*/, ''), scriptExact: true };
   if (/^Annie: /.test(tr) && !/\n(Caller|User|Student|Parent):/i.test(tr)) {
     return { scriptKind: 'announcement', script: tr.replace(/^Annie:\s*/, ''), scriptExact: true };
   }
@@ -1569,6 +1579,97 @@ async function postToPrep365(record) {
   throw Object.assign(new Error(`Prep365 ${res.status}${detail ? ': ' + detail : ''}`), { status: res.status });
 }
 
+// ── Google Sheet call log ('Calls' tab) — one row per call, keyed by call id ──
+const SHEET_FOLLOW = { student_retry: 'Call the student again', progress_recheck: 'Recheck progress', parent_retry: 'Call the parent again', parent_recheck: 'Recheck progress after the parent call' };
+/** Signed link to the stored recording, for people opening the sheet (the API link needs a login). */
+async function sheetRecordingLink(row) {
+  if (!row.recording_url) return '';
+  if (!isStoredRecording(row.recording_url)) return row.recording_url;
+  try {
+    const cfg = require('../config');
+    const days = Math.max(1, Math.min(Number(process.env.PREP365_SHEET_RECORDING_DAYS) || 365, 3650));
+    const { data, error } = await supabase.storage.from(cfg.supabaseStorage.bucket).createSignedUrl(recordingPath(row.id), days * 86400);
+    if (error || !data?.signedUrl) return row.recording_url;
+    return data.signedUrl;
+  } catch { return row.recording_url; }
+}
+
+/** What the sheet's Summary / Full conversation columns say for this call. */
+async function sheetTexts(row) {
+  const answered = row.outcome === 'completed' && row.answered_by !== 'voicemail';
+  const who = row.recipient_type === 'parent' ? 'Parent' : 'Student';
+  const sc = await scriptFor(row).catch(() => ({}));
+  const tr = String(row.transcript || '').trim();
+  const points = (Array.isArray(row.key_points) ? row.key_points : []).filter(Boolean);
+  const next = row.next_follow_up_at ? ` Next: ${(SHEET_FOLLOW[row.follow_up_type] || String(row.follow_up_type || 'follow-up').replace(/_/g, ' '))} on ${moment(row.next_follow_up_at).tz(row.time_zone || 'Asia/Kolkata').format('MMM D, h:mm A z')}.` : '';
+  let summary;
+  if (answered && sc.scriptKind === 'announcement') {
+    summary = `${who} answered — Annie delivered the reminder${points.length ? ': ' + points.join('; ') : ''}. One-way announcement (no reply asked).`;
+  } else if (answered) {
+    summary = `${who} answered. ${row.ai_summary || ''}${row.response ? ` ${who} said: "${String(row.response).slice(0, 300)}"` : ''}${row.agreed_to_complete === true ? ' Agreed to complete the pending work.' : ''}${(row.issues || []).length ? ' Issues: ' + row.issues.join('; ') + '.' : ''}`;
+  } else if (row.answered_by === 'voicemail' && sc.scriptKind === 'voicemail') {
+    summary = `${who} did not answer — Annie left a voicemail reminder${points.length ? ': ' + points.join('; ') : ''}.`;
+  } else if (row.answered_by === 'voicemail') {
+    summary = `Reached voicemail — the reminder was not delivered to the ${who.toLowerCase()}.`;
+  } else if (row.outcome === 'no_answer') {
+    summary = `${who} did not answer — the reminder was not delivered.`;
+  } else {
+    summary = `Call failed${row.failure_reason ? ': ' + row.failure_reason : ''} — the reminder was not delivered.`;
+  }
+  if (row.opted_out) summary += ' Asked not to be called again (opted out).';
+  summary = (summary + next).replace(/\s+/g, ' ').trim();
+  let conversation = tr;
+  if (!conversation && sc.script) conversation = `(${answered ? 'Annie said' : 'Not delivered — prepared reminder'}) Annie: ${sc.script}`;
+  return { summary, conversation, nextSteps: next.trim() };
+}
+
+/** Write or update this call's row in the Google Sheet 'Calls' tab. Never throws. */
+async function writeSheetRow(row) {
+  if (process.env.PREP365_SHEET_LOG === 'off' || ['queued', 'calling', 'cancelled'].includes(row.outcome)) return false;
+  try {
+    const sheet = require('./prep365SheetService');
+    const store = await require('./prep365StudentStore').getStudents().catch(() => null);
+    const byId = new Map(((store && store.students) || []).map(s => [String(s.student?.id || ''), s.student || {}]));
+    const kids = (row.linked_student_ids || []).map(id => byId.get(String(id))).filter(Boolean);
+    const childNames = (Array.isArray(row.children) ? row.children : []).map(c => c.studentName).filter(Boolean);
+    const { summary, conversation, nextSteps } = await sheetTexts(row);
+    const status = row.answered_by === 'voicemail' ? 'Voicemail' : (OUTCOME_LABEL[row.outcome] || row.outcome);
+    return await sheet.logCall({
+      timestamp: row.started_at || row.queued_at,
+      outreachId: row.id,
+      studentName: childNames.join(', ') || kids.map(k => k.name).join(', ') || row.recipient_name || '',
+      studentEmail: kids.map(k => k.email).filter(Boolean).join(', '),
+      grade: kids.map(k => k.grade).filter(Boolean).join(', '),
+      recipientType: row.recipient_type,
+      recipientName: row.recipient_name || '',
+      phone: row.phone ? "'" + row.phone : '',
+      reasons: (row.reason_codes || []).map(c => REASON_LABELS[c] || c).join('; '),
+      status: `${status}${row.mode ? ` (${row.mode === 'test' ? 'Test Mode' : row.mode === 'production' ? 'Production' : 'Manual'})` : ''}`,
+      answeredBy: row.answered_by === 'voicemail' ? 'voicemail' : row.outcome === 'completed' ? (row.answered_by && row.answered_by !== 'unknown' ? row.answered_by : 'human') : 'No one (not answered)',
+      durationSeconds: row.duration_seconds || 0,
+      summary,
+      nextSteps,
+      followUpRequested: Boolean(row.follow_up_required),
+      optOut: Boolean(row.opted_out),
+      transcript: conversation,
+      recordingUrl: await sheetRecordingLink(row),
+    });
+  } catch (e) {
+    logger.warn(`[P365-SHEET] call ${row.id} not written to the sheet: ${e.message}`);
+    return false;
+  }
+}
+
+/** One-off: write every finished call of the last `days` days to the sheet (updates rows that exist). */
+async function backfillSheet({ days = 60 } = {}) {
+  const { data, error } = await supabase.from('prep365_automation_calls').select('*')
+    .in('outcome', ['completed', 'no_answer', 'failed']).gte('queued_at', moment().subtract(days, 'days').toISOString()).order('queued_at');
+  if (error) throw new Error(error.message);
+  let written = 0;
+  for (const row of data || []) if (await writeSheetRow(row)) written++;
+  return { total: (data || []).length, written };
+}
+
 /** Push pending call records to Prep365. Safe to run on several servers (idempotent by callId). */
 async function syncPending({ limit = 10, now = new Date() } = {}) {
   if (syncing || process.env.PREP365_CALL_SYNC === 'off') return { skipped: true };
@@ -1589,6 +1690,9 @@ async function syncPending({ limit = 10, now = new Date() } = {}) {
         Object.assign(row, enrich);
         Object.assign(enrich, await ensureRecording(row));
         if (Object.keys(enrich).length) { await supabase.from('prep365_automation_calls').update(enrich).eq('id', row.id); Object.assign(row, enrich); }
+        // Google Sheet 'Calls' tab: written whether or not Prep365 accepts the record
+        // (updated in place when the recording arrives later).
+        await writeSheetRow(row);
         if (isDryRun()) {
           await supabase.from('prep365_automation_calls').update({ sync_status: 'skipped', sync_error: 'dry run — not sent to Prep365' }).eq('id', row.id);
           continue;
@@ -1757,5 +1861,6 @@ module.exports = {
   getSettings, updateSettings, callAgain, runOnce, getStatus, checkBeforeDial, onCancelled, onAdminStop, liveDetails, onDialFailed, onCallTerminal, reconcileQueued,
   receiveRequest, getResults, getCallHistory, getCall, syncPending, retrySync, toRecord, signatureOf,
   recordManualCall, attachLead, cancelManual, onRecording, getRecording, start, stop,
-  _internal: { toSettings, timers, followUpFor, announcementRecord, ensureRecording, toRecord, postToPrep365 },   // offline tests only
+  backfillSheet,
+  _internal: { toSettings, timers, followUpFor, announcementRecord, ensureRecording, toRecord, postToPrep365, writeSheetRow, sheetTexts },   // offline tests only
 };

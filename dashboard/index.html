@@ -9445,8 +9445,9 @@
         // Transcript → chat bubbles (Annie / the person who answered). A delivered
         // one-way announcement's transcript is exactly the script shown above it.
         const tr = String(c.transcript || '').trim();
-        const isAnnounce = c.scriptKind === 'announcement';
-        const oneWay = /^Annie: /.test(tr) && !/\n(Caller|User|Student|Parent):/i.test(tr);
+        const isVm = c.scriptKind === 'voicemail';
+        const isAnnounce = c.scriptKind === 'announcement' || isVm;
+        const oneWay = /^Annie( \(voicemail\))?: /.test(tr) && !/\n(Caller|User|Student|Parent):/i.test(tr);
         const lines = tr && !(isAnnounce && oneWay)
           ? tr.split(/\n+/).map(l => {
               const m = l.match(/^(Annie|Assistant|AI|Caller|User|Student|Parent):\s*(.*)$/i);
@@ -9456,12 +9457,14 @@
         const chat = lines.map(x => x.ai === null
           ? `<div class="p365-cd-note">${esc(x.t)}</div>`
           : `<div class="p365-cd-msg ${x.ai ? 'ai' : 'them'}"><b>${x.ai ? 'Annie (AI)' : esc(c.recipientName || who)}</b>${esc(x.t)}</div>`).join('');
-        const scriptTitle = isAnnounce
+        const scriptTitle = isVm ? 'Voicemail message Annie left (after the beep)' : isAnnounce
           ? (c.answered ? 'Announcement Annie read (one-way — no reply needed)' : 'Announcement prepared for this call (not delivered)')
           : 'Opening line Annie uses';
         const scriptNote = c.script && !c.scriptExact
           ? '<div class="p365-cd-hint">Rebuilt from the latest Prep365 data for this student — the wording may differ slightly from the version prepared for this call.</div>' : '';
-        const transcriptEmpty = isAnnounce && c.answered
+        const transcriptEmpty = isVm
+          ? 'No answer — the call went to voicemail and Annie left the message above.'
+          : isAnnounce && c.answered
           ? 'One-way announcement — Annie read the reminder above and ended the call; no reply was asked for.'
           : c.answered ? 'Transcript is being prepared — check again in a minute.' : 'No conversation — the call was not answered.';
         body.innerHTML = `

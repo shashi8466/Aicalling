@@ -1961,13 +1961,12 @@ router.get('/prep365/sheet-url', (req, res) => {
  * 6. POST /api/prep365/backfill
  * Backfill past calls (e.g. outreach 1 for Shashi, 61s) into the Google Sheet.
  */
-router.post('/prep365/backfill', async (req, res) => {
+router.post('/prep365/backfill', requireAdminRole, async (req, res) => {
   try {
     const prep365Sheet = require('../services/prep365SheetService');
-    const prep365Svc = require('../services/prep365Service');
-    const logRes = await prep365Svc.getCallLog();
-    await prep365Sheet.backfillCalls(logRes.calls || []);
-    res.json({ ok: true, count: logRes.calls?.length || 0, sheetUrl: prep365Sheet.getSheetUrl() });
+    // Every finished Prep365 check-in call (automated + manual) from the call ledger.
+    const r = await require('../services/prep365Automation').backfillSheet({ days: Number(req.body?.days) || 60 });
+    res.json({ ok: true, count: r.total, written: r.written, sheetUrl: prep365Sheet.getSheetUrl() });
   } catch (e) {
     logger.error('Prep365 backfill error:', e.message);
     res.status(500).json({ error: e.message });

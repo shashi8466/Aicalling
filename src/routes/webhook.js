@@ -1296,7 +1296,7 @@ router.post('/call/status', async (req, res) => {
       // Automated (Test/Production) calls: record the final status in the automation call history.
       if (lead.qualification?.prep365Automation) {
         require('../services/prep365Automation').onCallTerminal(lead, attempt, {
-          status: CallStatus, duration: CallDuration, callId: CallSid, answeredBy: req.body.AnsweredBy || '',
+          status: CallStatus, duration: CallDuration, callId: CallSid, answeredBy: req.body.AnsweredBy || '', voicemailLeft: req.body.VoicemailLeft === '1',
         }).catch(() => {});
       }
       const prep365OutreachId = lead.qualification?.prep365OutreachId || attempt?.prep365OutreachId;
