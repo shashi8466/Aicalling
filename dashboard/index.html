@@ -4522,6 +4522,12 @@
     .p365-bulkbar.on .p365-bulk-info { color: #3730A3; font-weight: 700; }
     .p365-scroll { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
     .p365-scroll table { min-width: 900px; }
+    /* Second horizontal scrollbar ABOVE wide tables, kept in sync with the one below. */
+    .p365-topscroll { overflow-x: auto; overflow-y: hidden; max-width: 100%; height: 16px; -webkit-overflow-scrolling: touch; }
+    .p365-topscroll > div { height: 1px; }
+    .p365-topscroll.off { display: none; }
+    #p365HistCard .p365-topscroll { margin-top: 12px; }
+    #p365HistCard .p365-topscroll:not(.off) + .p365-scroll { margin-top: 0; }
     #p365HistCard .p365-hist-filters { padding: 12px 18px 0; }
     #p365HistCard .p365-hist-more { display: none; padding-top: 8px; }
     #p365HistCard .p365-hist-more.on { display: flex; }
@@ -9063,6 +9069,7 @@
       if (!P365_TABS.includes(name)) name = 'overview';
       if (name === 'live' && window._currentUser && window._currentUser.role !== 'admin') name = 'overview';
       _p365Tab = name;
+      setTimeout(() => { try { p365InitTopScrolls(); document.querySelectorAll('.p365-scroll').forEach(b => b.dispatchEvent(new Event('scroll'))); window.dispatchEvent(new Event('resize')); } catch (_) {} }, 50);
       try { localStorage.setItem('p365Tab', name); } catch (_) {}
       document.querySelectorAll('#view-prep365 .p365-tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
       document.querySelectorAll('#view-prep365 .p365-pane').forEach(p => p.classList.toggle('on', p.dataset.pane.split(' ').includes(name)));
@@ -9122,6 +9129,40 @@
       const el = document.getElementById('p365HMoreN'); if (el) el.textContent = n ? '(' + n + ')' : '';
     });
     document.addEventListener('DOMContentLoaded', () => { try { p365Tab(_p365Tab); } catch (e) { console.warn(e); } });
+
+    // ── Top scrollbar for every wide Prep365 table (.p365-scroll) ──────────────
+    // A thin scroller above the table mirrors the native one below; dragging either
+    // moves both. Hidden when the table fits.
+    function p365InitTopScrolls() {
+      if (typeof ResizeObserver === 'undefined') return;
+      document.querySelectorAll('.p365-scroll').forEach(box => {
+        if (box.dataset.topScroll) return;
+        box.dataset.topScroll = '1';
+        const top = document.createElement('div');
+        top.className = 'p365-topscroll off';
+        top.setAttribute('aria-hidden', 'true');
+        const inner = document.createElement('div');
+        top.appendChild(inner);
+        box.parentNode.insertBefore(top, box);
+        let lock = false;
+        const sync = (from, to) => { if (lock) return; lock = true; to.scrollLeft = from.scrollLeft; requestAnimationFrame(() => { lock = false; }); };
+        top.addEventListener('scroll', () => sync(top, box), { passive: true });
+        box.addEventListener('scroll', () => sync(box, top), { passive: true });
+        const size = () => {
+          const hidden = box.offsetParent === null || getComputedStyle(box).display === 'none';
+          const wide = !hidden && box.scrollWidth > box.clientWidth + 1;
+          top.classList.toggle('off', !wide);
+          if (wide) { inner.style.width = box.scrollWidth + 'px'; top.scrollLeft = box.scrollLeft; }
+        };
+        const ro = new ResizeObserver(size);
+        ro.observe(box);
+        const watchTable = () => { const t = box.querySelector('table'); if (t && !t.dataset.topObs) { t.dataset.topObs = '1'; ro.observe(t); } };
+        watchTable();
+        new MutationObserver(() => { watchTable(); size(); }).observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
+        size();
+      });
+    }
+    document.addEventListener('DOMContentLoaded', () => { try { p365InitTopScrolls(); } catch (e) { console.warn('top scroll', e); } });
     function setPrep365Audience(a) {
       _p365Audience = _p365Audience === a ? 'combined' : a;     // clicking the active button returns to combined
       _p365SelKeys.clear();

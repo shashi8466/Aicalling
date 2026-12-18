@@ -139,6 +139,20 @@ app.use('/api/branding', brandingRouter);
 // Static custom branding assets
 app.use('/assets/branding', express.static(path.join(__dirname, '../dashboard/assets/branding')));
 
+// Prep365 call recording by signed link (?sig=…): each link opens only its own call's
+// recording, so Prep365 can play/proxy it without sending a key. Without a valid
+// sig the request falls through to the normal (key / admin) route below.
+app.get('/api/prep365/automation/calls/:id/recording', async (req, res, next) => {
+  const auto = require('./services/prep365Automation');
+  if (!req.query.sig || !auto.verifyRecordingSig(req.params.id, String(req.query.sig))) return next();
+  try {
+    const buf = await auto.getRecording(req.params.id);
+    if (!buf) return res.status(404).json({ error: 'Recording not found' });
+    res.set({ 'Content-Type': 'audio/mpeg', 'Content-Length': buf.length, 'Cache-Control': 'private, max-age=3600', 'Accept-Ranges': 'none' });
+    res.end(buf);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // Protected dashboard API — all /api/* (except public routes above) require a valid Supabase JWT
 app.use('/api', requireAuth);
 app.use('/api', apiRouter);

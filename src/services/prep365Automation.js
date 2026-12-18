@@ -1299,7 +1299,25 @@ async function fetchTelnyxRecordingUrl(callControlId) {
   const rec = (res.data?.data || []).find(r => r.status === 'completed' && (r.download_urls?.mp3 || r.download_urls?.wav));
   return rec ? (rec.download_urls.mp3 || rec.download_urls.wav) : null;
 }
-const isStoredRecording = url => /\/api\/prep365\/automation\/calls\/[^/]+\/recording$/.test(String(url || ''));
+const isStoredRecording = url => /\/api\/prep365\/automation\/calls\/[^/]+\/recording(\?.*)?$/.test(String(url || ''));
+/** Per-call signature for recording links (HMAC of the call id with the server's Prep365 key). */
+function recordingSig(id) {
+  const key = (process.env.PREP365_RECORDING_SECRET || process.env.PREP365_API_KEY || '').trim();
+  if (!key || !/^[\w-]{1,64}$/.test(String(id))) return '';
+  return require('crypto').createHmac('sha256', key).update('p365-recording:' + id).digest('hex').slice(0, 40);
+}
+function verifyRecordingSig(id, sig) {
+  const want = recordingSig(id);
+  if (!want || typeof sig !== 'string' || sig.length !== want.length) return false;
+  return require('crypto').timingSafeEqual(Buffer.from(sig), Buffer.from(want));
+}
+/** The stored-recording link with its signature, so it plays without a key (Prep365 + dashboard). */
+function signedRecordingUrl(r) {
+  const url = r.recording_url;
+  if (!url || !isStoredRecording(url)) return url || null;
+  const sig = recordingSig(r.id);
+  return sig ? url.replace(/\?.*$/, '') + '?sig=' + sig : url;
+}
 /**
  * Make sure an answered call has a permanent recording link before it goes to Prep365.
  * Covers a missed or failed recording webhook. Returns the patch (or {}).
@@ -1445,7 +1463,7 @@ function toRecord(r, forStudentId = null) {
     followUpRequired: r.follow_up_required ?? null,
     followUpType: r.follow_up_type || null,
     nextFollowUpAt: r.next_follow_up_at || null,
-    recordingUrl: r.recording_url || null,
+    recordingUrl: signedRecordingUrl(r),
     failureReason: r.failure_reason || null,
     campaignId: r.campaign_id || null,
     // Legacy /call-results fields (so the existing Prep365 endpoint understands it)
@@ -1858,7 +1876,7 @@ function stop() { if (timer) clearInterval(timer); if (syncTimer) clearInterval(
 
 module.exports = {
   RUN_SOURCE, ALL_REASONS, REASON_LABELS, AUDIENCES, STAGE_LABELS,
-  getSettings, updateSettings, callAgain, runOnce, getStatus, checkBeforeDial, onCancelled, onAdminStop, liveDetails, onDialFailed, onCallTerminal, reconcileQueued,
+  verifyRecordingSig, getSettings, updateSettings, callAgain, runOnce, getStatus, checkBeforeDial, onCancelled, onAdminStop, liveDetails, onDialFailed, onCallTerminal, reconcileQueued,
   receiveRequest, getResults, getCallHistory, getCall, syncPending, retrySync, toRecord, signatureOf,
   recordManualCall, attachLead, cancelManual, onRecording, getRecording, start, stop,
   backfillSheet,
