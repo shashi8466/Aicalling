@@ -4718,7 +4718,11 @@
     .drawer-progress-fill { height: 100%; background: #2563EB; border-radius: 999px; }
     .drawer-tp-box { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.6; }
 
-  </style>
+    .tp-wrap { border-top: 1px solid var(--border); padding: 12px 16px 14px; }
+  .tp-cards { margin: 8px 0 6px; }
+  .tp-h { font-size: 13px; font-weight: 700; color: var(--text); margin: 14px 0 6px; }
+  .tp-foot { font-size: 12px; color: var(--muted); margin-top: 10px; line-height: 1.5; }
+</style>
 </head>
 
 <body>
@@ -5287,6 +5291,19 @@
                 </div>
               </div>
               <div id="tfFoot" style="padding:0 16px 14px;font-size:12px;color:var(--muted)"></div>
+              <div class="tp-wrap" id="tpWrap">
+                <div class="tf-sub" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                  <span>💲 What Telnyx charges — for 1 call and 1 SMS</span>
+                  <span style="display:flex;gap:8px;align-items:center">
+                    <select id="tpRange" class="bl-input" style="padding:3px 8px" onchange="loadTelnyxPrices()">
+                      <option value="today">Today</option><option value="yesterday">Yesterday</option><option value="this_week">This week</option>
+                      <option value="last_week">Last week</option><option value="this_month">This month</option><option value="last_month">Last month</option>
+                    </select>
+                    <button class="bl-pill-btn" onclick="loadTelnyxPrices(true)">↻ Refresh</button>
+                  </span>
+                </div>
+                <div id="tpBody" style="color:var(--muted);font-size:13px">Loading Telnyx prices…</div>
+              </div>
             </div>
 
             <!-- Filter bar -->
@@ -6176,6 +6193,53 @@
                 <div id="p365CallModalBody" style="font-size:13.5px;color:#334155;line-height:1.55">Loading…</div>
               </div>
             </div>
+
+            <!-- Follow-up report: one student / parent — calls, recordings, SMS, emails, what needs attention -->
+            <div id="p365RepModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:9998;align-items:center;justify-content:center" onclick="if(event.target===this)this.style.display='none'">
+              <div class="p365-rep-box">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                  <h3 style="margin:0;font-size:17px;color:#0F172A">📄 Follow-up report</h3>
+                  <button type="button" style="background:none;border:none;font-size:20px;cursor:pointer;color:#64748B" onclick="document.getElementById('p365RepModal').style.display='none'">✕</button>
+                </div>
+                <div id="p365RepToolbar" class="p365-rep-toolbar"></div>
+                <div id="p365RepBody" style="font-size:13.5px;color:#334155;line-height:1.55"></div>
+              </div>
+            </div>
+            <style id="p365RepCss">
+              .p365-rep-box { background:#fff; border-radius:14px; max-width:920px; width:94%; max-height:90vh; overflow:auto; padding:20px 22px; box-shadow:0 20px 25px -5px rgba(0,0,0,.15); }
+              .p365-rep-toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; padding:8px 0 12px; border-bottom:1px solid #E2E8F0; margin-bottom:12px; }
+              .p365-rep-presets { display:flex; flex-wrap:wrap; gap:6px; }
+              .p365-rep-chip { border:1px solid #CBD5E1; background:#fff; color:#334155; border-radius:999px; padding:4px 12px; font-size:12.5px; cursor:pointer; }
+              .p365-rep-chip.on { background:#2563EB; border-color:#2563EB; color:#fff; }
+              .p365-rep-custom { display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:12.5px; }
+              .p365-rep-custom input { border:1px solid #CBD5E1; border-radius:8px; padding:3px 6px; font-size:12.5px; }
+              .p365-rep-actions { display:flex; gap:6px; margin-left:auto; }
+              .p365-rep-empty { padding:30px; text-align:center; color:#64748B; }
+              .p365-rep-head { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+              .p365-rep-name { font-size:18px; font-weight:700; color:#0F172A; }
+              .p365-rep-sub, .p365-rep-muted { font-size:12px; color:#64748B; }
+              .p365-rep-note { background:#FFFBEB; border:1px solid #FDE68A; color:#92400E; border-radius:10px; padding:8px 12px; font-size:12.5px; margin:6px 0; }
+              .p365-rep-tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin:6px 0 14px; }
+              .p365-rep-tile { border:1px solid #E2E8F0; border-radius:12px; padding:10px 12px; background:#F8FAFC; }
+              .p365-rep-tile .v { font-size:22px; font-weight:800; color:#0F172A; line-height:1.2; }
+              .p365-rep-tile .l { font-size:12px; font-weight:600; color:#334155; }
+              .p365-rep-tile .s { font-size:11px; color:#64748B; margin-top:2px; }
+              .p365-rep-sec { margin:16px 0 4px; }
+              .p365-rep-title { font-size:14px; font-weight:700; color:#0F172A; margin-bottom:8px; }
+              .p365-rep-kid, .p365-rep-call { border:1px solid #E2E8F0; border-radius:12px; padding:10px 12px; margin-bottom:8px; }
+              .p365-rep-kid-h { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+              .p365-rep-kid ul { margin:4px 0; padding-left:20px; }
+              .p365-rep-facts { display:flex; flex-wrap:wrap; gap:4px 16px; font-size:12px; color:#475569; margin-top:6px; }
+              .p365-rep-call-h { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+              .p365-rep-rec { margin-top:6px; }
+              .p365-rep-call details { margin-top:6px; font-size:12.5px; }
+              .p365-rep-call summary { cursor:pointer; color:#2563EB; }
+              .p365-rep-said { background:#F1F5F9; border-radius:8px; padding:8px 10px; margin-top:4px; white-space:normal; }
+              .p365-rep-table { width:100%; border-collapse:collapse; font-size:12.5px; }
+              .p365-rep-table th, .p365-rep-table td { text-align:left; padding:6px 8px; border-bottom:1px solid #E2E8F0; }
+              .p365-rep-table th { background:#F8FAFC; color:#475569; font-weight:600; }
+              @media (max-width:600px) { .p365-rep-box { padding:14px; width:98%; } .p365-rep-actions { margin-left:0; } }
+            </style>
           </div>
         </section>
 
@@ -9462,6 +9526,210 @@
         setTimeout(loadPrep365Automation, 4000);
       } catch (e) { toast('❌ ' + e.message, 'error'); }
     }
+    // ── Follow-up report (one student / one parent) — review + share with the parent ──
+    let _p365Rep = { key: null, name: '', preset: '30d', from: '', to: '', data: null, seq: 0 };
+    function p365RepBtn(rec) {
+      return `<button type="button" class="btn btn-secondary btn-xs" style="padding:4px 10px;font-size:12px" data-key="${esc(rec.key)}" data-name="${esc(rec.name || '')}" onclick="event.stopPropagation();openP365Report(this.dataset.key, this.dataset.name)" title="Calls, recordings, SMS, emails and what needs attention">📄 Report</button>`;
+    }
+    function p365RepRange(preset) {
+      const now = new Date();
+      const sod = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+      const day = 86400000;
+      if (preset === 'today') return { from: sod(now), to: now };
+      if (preset === 'yesterday') { const t = sod(now); return { from: new Date(t - day), to: new Date(t - 1) }; }
+      if (preset === '7d') return { from: sod(new Date(now - 6 * day)), to: now };
+      if (preset === '30d') return { from: sod(new Date(now - 29 * day)), to: now };
+      if (preset === 'all') return { from: new Date('2025-01-01T00:00:00'), to: now };
+      const f = _p365Rep.from ? new Date(_p365Rep.from + 'T00:00:00') : sod(new Date(now - 29 * day));
+      const t = _p365Rep.to ? new Date(_p365Rep.to + 'T23:59:59') : now;
+      return { from: f, to: t };
+    }
+    function openP365Report(key, name) {
+      if (!key) return;
+      _p365Rep = { ..._p365Rep, key, name: name || '', data: null };
+      document.getElementById('p365RepModal').style.display = 'flex';
+      loadP365Report();
+    }
+    function p365RepPreset(p) {
+      _p365Rep.preset = p;
+      if (p === 'custom') {
+        _p365Rep.from = document.getElementById('p365RepFrom')?.value || '';
+        _p365Rep.to = document.getElementById('p365RepTo')?.value || '';
+      }
+      loadP365Report();
+    }
+    async function loadP365Report() {
+      const seq = ++_p365Rep.seq;
+      const body = document.getElementById('p365RepBody');
+      p365RepToolbar();
+      body.innerHTML = '<div class="p365-rep-empty">Loading the follow-up report…</div>';
+      const { from, to } = p365RepRange(_p365Rep.preset);
+      try {
+        const d = await api(`/prep365/automation/report?key=${encodeURIComponent(_p365Rep.key)}&from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`);
+        if (seq !== _p365Rep.seq) return;
+        _p365Rep.data = d;
+        body.innerHTML = p365RepHtml(d, { forPrint: false });
+      } catch (e) {
+        if (seq !== _p365Rep.seq) return;
+        body.innerHTML = `<div class="p365-rep-empty" style="color:#B91C1C">${esc(e.message)}</div>`;
+      }
+    }
+    function p365RepToolbar() {
+      const el = document.getElementById('p365RepToolbar'); if (!el) return;
+      const P = [['today', 'Today'], ['yesterday', 'Yesterday'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['all', 'All time'], ['custom', 'Custom']];
+      el.innerHTML = `<div class="p365-rep-presets">${P.map(([k, l]) => `<button type="button" class="p365-rep-chip${_p365Rep.preset === k ? ' on' : ''}" onclick="p365RepPreset('${k}')">${l}</button>`).join('')}</div>
+        <div class="p365-rep-custom"${_p365Rep.preset === 'custom' ? '' : ' style="display:none"'}>
+          <label>From <input type="date" id="p365RepFrom" value="${esc(_p365Rep.from)}"></label>
+          <label>To <input type="date" id="p365RepTo" value="${esc(_p365Rep.to)}"></label>
+          <button type="button" class="btn btn-primary btn-sm" onclick="p365RepPreset('custom')">Apply</button>
+        </div>
+        <div class="p365-rep-actions">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="p365RepCopy()" title="Plain-text summary to paste into an email / WhatsApp">📋 Copy summary</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="p365RepPrint()" title="Printable report — choose “Save as PDF” to send it to the parent">🖨️ Print / Save PDF</button>
+        </div>`;
+    }
+    const p365RepWhen = d => d ? new Date(d).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
+    const p365RepDay = d => d ? new Date(d).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+    const p365RepDur = s => !s ? '—' : s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + (s % 60) + 's';
+    function p365RepPeriod(d) {
+      const labels = { today: 'Today', yesterday: 'Yesterday', '7d': 'Last 7 days', '30d': 'Last 30 days', all: 'All time', custom: 'Custom' };
+      return `${labels[_p365Rep.preset] || ''} · ${p365RepDay(d.range.from)} – ${p365RepDay(d.range.to)}`;
+    }
+    function p365RepHtml(d, { forPrint }) {
+      const T = d.totals, C = T.calls, S = T.sms, E = T.emails;
+      const isP = d.type === 'parent';
+      const tile = (v, l, sub = '') => `<div class="p365-rep-tile"><div class="v">${v}</div><div class="l">${l}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
+      const who = isP ? 'Parent' : 'Student';
+      let h = `<div class="p365-rep-head">
+          <div><div class="p365-rep-name">${esc(d.recipient?.name || _p365Rep.name || '—')} <span class="badge ${isP ? 'chip-purple' : 'chip-blue'}">${who}</span></div>
+          <div class="p365-rep-sub">${esc(d.recipient?.phone || '')}${d.recipient?.email ? ' · ' + esc(d.recipient.email) : ''}${isP && d.students.length ? ' · Children: ' + d.students.map(s => esc(s.name)).join(', ') : ''}${!isP && d.parents.length ? ' · Parent: ' + d.parents.map(p => esc(p.name)).join(', ') : ''}</div></div>
+          <div class="p365-rep-sub" style="text-align:right">Follow-up report<br><b>${esc(p365RepPeriod(d))}</b></div>
+        </div>`;
+      if (!d.inPrep365) h += `<div class="p365-rep-note">This ${who.toLowerCase()} is no longer in the Prep365 list — showing the saved history only.</div>`;
+      h += `<div class="p365-rep-tiles">
+          ${tile(C.made, 'Calls made', `${C.toStudent} to student · ${C.toParent} to parent`)}
+          ${tile(C.answered, 'Calls answered', C.talkSeconds ? 'talk time ' + p365RepDur(C.talkSeconds) : '')}
+          ${tile(C.noAnswer + C.voicemail, 'Not answered', [C.voicemailLeft ? C.voicemailLeft + ' voicemail left' : '', C.failed ? C.failed + ' failed' : ''].filter(Boolean).join(' · '))}
+          ${tile(C.withRecording, 'Call recordings')}
+          ${tile(S.sent, 'SMS sent', d.smsError ? 'could not read Telnyx' : `${S.delivered} delivered${S.failed ? ' · ' + S.failed + ' failed' : ''}`)}
+          ${tile(E.reported ? E.sent : '—', 'Emails sent', E.reported ? (E.failed ? E.failed + ' failed' : (forPrint ? '' : 'reported by Prep365')) : (forPrint ? 'none recorded' : 'not reported by Prep365 yet'))}
+        </div>`;
+      // What needs attention + follow-up status, per student
+      h += `<div class="p365-rep-sec"><div class="p365-rep-title">${isP ? '🎓 Your children — what needs attention' : '🎓 What needs attention'}</div>`;
+      h += d.students.map(s => {
+        const a = s.attention, f = s.followUp;
+        const lines = a ? a.lines : [];
+        return `<div class="p365-rep-kid">
+          <div class="p365-rep-kid-h"><b>${esc(s.name)}</b>${s.grade ? ` <span class="p365-rep-muted">${/grade/i.test(s.grade) ? esc(s.grade) : 'Grade ' + esc(s.grade)}</span>` : ''}
+            ${a ? (a.needsAttention ? '<span class="badge chip-amber">Needs attention</span>' : '<span class="badge chip-green">Up to date</span>') : ''}</div>
+          ${a && a.categories.length ? `<div class="p365-rep-muted" style="margin:2px 0 6px">${a.categories.map(esc).join(' · ')}</div>` : ''}
+          ${lines.length ? `<ul>${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : `<div class="p365-rep-muted">${a ? 'Nothing pending right now. 🎉' : 'Current Prep365 data not available.'}</div>`}
+          <div class="p365-rep-facts">
+            ${a?.lastActiveAt ? `<span>Last active: <b>${esc(p365RepDay(a.lastActiveAt))}</b></span>` : ''}
+            ${a?.daysSinceLastTest != null ? `<span>Last test: <b>${a.daysSinceLastTest} day(s) ago</b></span>` : ''}
+            <span>Calls in this period: <b>${s.calls.made}</b> (${s.calls.answered} answered)</span>
+            ${f ? `<span>Follow-up: <b>${esc(f.stageLabel || f.status || '')}</b>${f.nextActionAt && f.stage !== 'resolved' ? ' · next step ' + esc(p365RepWhen(f.nextActionAt)) : ''}</span>` : ''}
+          </div>
+          ${!forPrint && f?.detail ? `<div class="p365-rep-muted" style="margin-top:4px">${esc(f.detail)}</div>` : ''}
+        </div>`;
+      }).join('') || '<div class="p365-rep-muted">No linked students.</div>';
+      h += '</div>';
+      // Calls
+      const callList = forPrint ? d.calls.filter(c => c.dialed) : d.calls;
+      h += `<div class="p365-rep-sec"><div class="p365-rep-title">📞 Calls (${callList.length})</div>`;
+      h += callList.length ? callList.map(c => {
+        const cls = c.answered ? 'chip-green' : c.status === 'cancelled' ? 'chip-slate' : (c.status === 'no_answer' || c.voicemail) ? 'chip-amber' : ['queued', 'calling'].includes(c.status) ? 'chip-blue' : 'chip-rose';
+        const rel = c.recordingUrl ? c.recordingUrl.replace(/^https?:\/\/[^/]+/, '') : '';
+        const rec = !c.recordingUrl ? '' : forPrint
+          ? `<div><a href="${esc(c.recordingUrl)}">🎧 Listen to the recording</a></div>`
+          : `<div class="p365-rep-rec"><button type="button" class="btn btn-secondary btn-sm" data-src="${esc(rel)}" onclick="p365RepPlay(this)">▶ Play recording</button></div>`;
+        const said = c.script || '';
+        const conv = c.transcript && !said ? c.transcript : '';
+        return `<div class="p365-rep-call">
+          <div class="p365-rep-call-h">
+            <div><b>${esc(p365RepWhen(c.at))}</b> <span class="p365-rep-muted">· ${esc(c.recipientType === 'parent' ? 'Parent' : 'Student')}: ${esc(c.recipientName || '')}${c.about.length && (c.recipientType === 'parent' || c.about[0] !== c.recipientName) ? ' (about ' + c.about.map(esc).join(', ') + ')' : ''}</span></div>
+            <div><span class="badge ${cls}">${esc(c.outcome || c.status)}</span> <span class="p365-rep-muted">${c.answered ? p365RepDur(c.durationSeconds) : ''}</span></div>
+          </div>
+          <div class="p365-rep-muted">${esc(c.stageLabel)}${c.reasons.length ? ' · ' + c.reasons.map(esc).join(', ') : ''}${c.mode === 'test' && !forPrint ? ' · <span class="badge chip-purple">Test</span>' : ''}</div>
+          ${c.summary ? `<div style="margin-top:4px">${esc(c.summary)}</div>` : ''}
+          ${!c.answered && c.failureReason && !forPrint ? `<div class="p365-rep-muted">${esc(c.failureReason)}</div>` : ''}
+          ${rec}
+          ${said && !forPrint ? `<details><summary>What Annie said</summary><div class="p365-rep-said">${esc(said)}</div></details>` : ''}
+          ${conv && !forPrint ? `<details><summary>Transcript</summary><div class="p365-rep-said">${esc(conv).replace(/\n/g, '<br>')}</div></details>` : ''}
+        </div>`;
+      }).join('') : '<div class="p365-rep-muted">No calls in this period.</div>';
+      h += '</div>';
+      // SMS
+      const out = d.sms.filter(m => m.direction === 'outbound');
+      h += `<div class="p365-rep-sec"><div class="p365-rep-title">💬 SMS (${out.length})</div>`;
+      if (d.smsError) h += `<div class="p365-rep-note">Could not read SMS from Telnyx: ${esc(d.smsError)}</div>`;
+      h += out.length ? `<table class="p365-rep-table"><thead><tr><th>Sent</th><th>To</th><th>Status</th><th>Parts</th></tr></thead><tbody>${out.slice(0, forPrint ? 60 : 200).map(m => `<tr><td>${esc(p365RepWhen(m.at))}</td><td>${esc(m.who)}${m.name ? ': ' + esc(m.name) : ''}</td><td>${/deliver/i.test(m.status) ? '✅ Delivered' : /fail|undeliver/i.test(m.status) ? '❌ Failed' : esc(m.status || '—')}</td><td>${m.parts}</td></tr>`).join('')}</tbody></table>${out.length > (forPrint ? 60 : 200) ? `<div class="p365-rep-muted">… and ${out.length - (forPrint ? 60 : 200)} more</div>` : ''}` : '<div class="p365-rep-muted">No SMS in this period.</div>';
+      if (!forPrint && S.failed) h += `<div class="p365-rep-note">⚠️ ${S.failed} SMS failed to deliver. Telnyx still charges failed SMS — check this phone number in Prep365.</div>`;
+      h += '</div>';
+      // Emails
+      h += `<div class="p365-rep-sec"><div class="p365-rep-title">✉️ Emails (${E.reported})</div>`;
+      h += d.emails.length ? `<table class="p365-rep-table"><thead><tr><th>Sent</th><th>To</th><th>Status</th></tr></thead><tbody>${d.emails.map(m => `<tr><td>${esc(p365RepWhen(m.at))}</td><td>${esc(m.who)}</td><td>${m.status === 'sent' ? '✅ Sent' : m.status === 'failed' ? '❌ Failed' : esc(m.status)}</td></tr>`).join('')}</tbody></table>`
+        : `<div class="p365-rep-muted">${forPrint ? 'No emails recorded in this period.' : 'No emails recorded. Prep365 sends the emails — they appear here once Prep365 reports them with its call requests (SMS + email first, then the call).'}</div>`;
+      h += '</div>';
+      if (!forPrint) h += `<div class="p365-rep-muted" style="margin-top:8px">Generated ${esc(p365RepWhen(d.generatedAt))} · SMS from Telnyx records (every SMS to these numbers from our account) · calls from the Prep365 Calling history.</div>`;
+      return h;
+    }
+    async function p365RepPlay(btn) {
+      const src = btn.dataset.src;
+      btn.disabled = true; btn.textContent = 'Loading…';
+      try {
+        const r = await fetch(src);   // patched fetch adds the login token
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const a = document.createElement('audio');
+        a.controls = true; a.style.width = '100%'; a.src = URL.createObjectURL(await r.blob());
+        btn.replaceWith(a); a.play().catch(() => {});
+      } catch (e) { btn.textContent = 'Recording not available'; }
+    }
+    function p365RepText(d) {
+      const C = d.totals.calls, S = d.totals.sms, E = d.totals.emails;
+      const L = [];
+      L.push(`Prep365 follow-up report — ${d.recipient?.name || _p365Rep.name || ''}`);
+      L.push(p365RepPeriod(d));
+      L.push('');
+      L.push(`Calls: ${C.made} made · ${C.answered} answered · ${C.noAnswer + C.voicemail} not answered${C.voicemailLeft ? ` (${C.voicemailLeft} voicemail left)` : ''}`);
+      L.push(`SMS: ${S.sent} sent${S.failed ? ` (${S.failed} failed)` : ''}`);
+      L.push(`Emails: ${E.reported ? E.sent + ' sent' : 'not recorded'}`);
+      for (const s of d.students) {
+        L.push('');
+        L.push(`${s.name}${d.type === 'parent' ? '' : ''}:`);
+        const a = s.attention;
+        if (a && a.lines.length) a.lines.forEach(l => L.push('  • ' + l));
+        else L.push(a ? '  • Nothing pending right now.' : '  • Current data not available.');
+        if (s.followUp?.nextActionAt && s.followUp.stage !== 'resolved') L.push(`  Next follow-up: ${p365RepWhen(s.followUp.nextActionAt)}`);
+      }
+      if (d.calls.length) {
+        L.push('');
+        L.push('Call history:');
+        d.calls.filter(c => c.dialed).slice(0, 25).forEach(c => L.push(`  ${p365RepWhen(c.at)} — ${c.recipientType === 'parent' ? 'Parent' : 'Student'} — ${c.outcome}${c.answered ? ' (' + p365RepDur(c.durationSeconds) + ')' : ''}${c.summary ? ': ' + c.summary : ''}${c.recordingUrl ? '\n    Recording: ' + c.recordingUrl : ''}`));
+      }
+      return L.join('\n');
+    }
+    async function p365RepCopy() {
+      const d = _p365Rep.data; if (!d) return;
+      try { await navigator.clipboard.writeText(p365RepText(d)); toast('Summary copied — paste it into an email or message', 'success'); }
+      catch (_) { toast('Could not copy — use Print / Save PDF instead', 'error'); }
+    }
+    function p365RepPrint() {
+      const d = _p365Rep.data; if (!d) return;
+      const w = window.open('', '_blank');
+      if (!w) { toast('Allow pop-ups to print the report', 'error'); return; }
+      const css = document.getElementById('p365RepCss')?.textContent || '';
+      w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Follow-up report — ${esc(d.recipient?.name || '')}</title>
+        <style>body{font-family:Inter,Segoe UI,Arial,sans-serif;color:#0F172A;margin:28px;font-size:13px;line-height:1.5}
+        .badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid #CBD5E1}
+        .chip-green{background:#DCFCE7;color:#166534}.chip-amber{background:#FEF3C7;color:#92400E}.chip-rose{background:#FFE4E6;color:#9F1239}.chip-blue{background:#DBEAFE;color:#1E40AF}.chip-purple{background:#EDE9FE;color:#5B21B6}.chip-slate{background:#F1F5F9;color:#334155}
+        ${css} .p365-rep-call,.p365-rep-kid{break-inside:avoid}</style></head><body>
+        <div style="font-size:12px;color:#64748B;margin-bottom:8px">Prep365 · Student follow-up report</div>
+        ${p365RepHtml(d, { forPrint: true })}
+        <div style="margin-top:18px;font-size:11px;color:#94A3B8">Generated ${esc(p365RepWhen(d.generatedAt))}</div>
+        <script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>`);
+      w.document.close();
+    }
     async function openPrep365Call(id) {
       const modal = document.getElementById('p365CallModal');
       const body = document.getElementById('p365CallModalBody');
@@ -9518,6 +9786,7 @@
             <div>
               <div class="p365-cd-name">${esc(c.recipientName || '—')} <span class="badge ${c.recipientType === 'parent' ? 'chip-purple' : 'chip-blue'}">${who}</span> ${modeBadge}</div>
               <div class="p365-cd-sub">📞 ${esc(fmt(c.calledAt || c.queuedAt))}${c.timeZone ? ' · ' + esc(c.timeZone) : ''}</div>
+              ${c.recipientKey ? '<div style="margin-top:6px">' + p365RepBtn({ key: c.recipientKey, name: c.recipientName }).replace('📄 Report', '📄 Full follow-up report') + '</div>' : ''}
             </div>
             <div style="text-align:right"><span class="badge ${okCls}">${esc(c.outcome || c.status || '')}</span>${c.durationSeconds ? `<div class="p365-cd-sub">${Math.floor(c.durationSeconds / 60)}m ${c.durationSeconds % 60}s</div>` : ''}</div>
           </div>
@@ -9724,7 +9993,7 @@
         }
         return `<tr${on ? ' class="p365-tp-on"' : ''}>
           <td>${box}</td>
-          <td><div style="font-weight:600">${esc(rec.name)}${newB}</div><div style="font-size:12px;color:#64748B">${esc(rec.email || '')}</div></td>
+          <td><div style="font-weight:600">${esc(rec.name)}${newB}</div><div style="font-size:12px;color:#64748B">${esc(rec.email || '')}</div><div style="margin-top:3px">${p365RepBtn(rec)}</div></td>
           <td style="white-space:nowrap">${esc(rec.phone || '—')}${rec.callable ? '' : viaParent
             ? `<div style="font-size:11px;color:#B45309;white-space:normal">No student phone — calls go to parent ${esc(viaParent.map(p => `${p.name} ${p.phone}`).join(', '))}</div>`
             : `<div style="font-size:11px;color:#B91C1C">${esc(rec.blockedDetail || 'Not callable')}</div>`}</td>
@@ -9832,7 +10101,7 @@
           <td>${r.durationSeconds ? r.durationSeconds + 's' : '—'}</td>
           <td>${r.cost != null ? '$' + Number(r.cost).toFixed(4) : '—'}</td>
           <td style="white-space:nowrap">${r.recordingUrl || r.hasTranscript ? `<button type="button" class="bl-pill-btn" onclick="openPrep365Call('${esc(r.id)}')">${[r.recordingUrl ? '▶ Play' : '', r.hasTranscript ? '📝 Transcript' : ''].filter(Boolean).join(' · ')}</button>` : '—'}</td>
-          <td><button type="button" class="bl-pill-btn" onclick="openPrep365Call('${esc(r.id)}')">Details</button></td>
+          <td style="white-space:nowrap"><button type="button" class="bl-pill-btn" onclick="openPrep365Call('${esc(r.id)}')">Details</button>${r.recipientKey ? ' ' + p365RepBtn({ key: r.recipientKey, name: r.name }) : ''}</td>
         </tr>`;
       }).join('');
     }
@@ -10077,12 +10346,12 @@
       const view = viewStudentId ? `<button type="button" class="btn btn-secondary btn-xs" style="padding:4px 10px;font-size:12px" data-id="${esc(viewStudentId)}" onclick="openPrep365Drawer(this.dataset.id)">View</button>` : '';
       if (!rec.callable) {
         const key = rec.blockedReason;
-        return `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="badge ${key === 'no_phone' || key === 'invalid_phone' ? 'chip-rose' : 'chip-slate'}" style="font-size:11px" title="Cannot be called: ${esc(rec.blockedDetail)}">${esc(P365_BLOCK_LABELS[key] || (key === 'same_as_student' ? 'Same as student phone' : 'Not callable'))}</span>${p365TestListBtn(rec)}${view}</div>`;
+        return `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="badge ${key === 'no_phone' || key === 'invalid_phone' ? 'chip-rose' : 'chip-slate'}" style="font-size:11px" title="Cannot be called: ${esc(rec.blockedDetail)}">${esc(P365_BLOCK_LABELS[key] || (key === 'same_as_student' ? 'Same as student phone' : 'Not callable'))}</span>${p365TestListBtn(rec)}${view}${p365RepBtn(rec)}</div>`;
       }
       const busy = rec.call?.liveStatus;
       return `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
         <button type="button" class="btn btn-primary btn-xs" style="padding:4px 10px;font-size:12px;background:#2563EB" ${busy ? 'disabled' : ''}
-          data-key="${esc(rec.key)}" onclick="event.stopPropagation();openPrep365RecipientDialog([this.dataset.key])">${busy ? (busy === 'calling' ? 'Calling…' : 'Queued') : '📞 Call'}</button>${p365TestListBtn(rec)}${view}</div>`;
+          data-key="${esc(rec.key)}" onclick="event.stopPropagation();openPrep365RecipientDialog([this.dataset.key])">${busy ? (busy === 'calling' ? 'Calling…' : 'Queued') : '📞 Call'}</button>${p365TestListBtn(rec)}${view}${p365RepBtn(rec)}</div>`;
     }
     function p365RecCheckbox(rec) {
       return `<input type="checkbox" class="p365-rec-checkbox" data-key="${esc(rec.key)}" ${rec.callable ? '' : 'disabled'} ${_p365SelKeys.has(rec.key) ? 'checked' : ''}
@@ -14643,6 +14912,60 @@
       if (k === iso(y)) return 'Yesterday';
       return new Date(k + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
     }
+    // ── What Telnyx charges per call / per SMS (Telnyx Detail Records) ──
+    let _tpSeq = 0;
+    const tpMoney = n => (n == null || !isFinite(n)) ? '—' : '$' + Number(n).toFixed(Math.abs(n) > 0 && Math.abs(n) < 1 ? 4 : 2);
+    const TP_COUNTRY = { US: 'United States', IN: 'India', CA: 'Canada', GB: 'United Kingdom' };
+    const TP_UNIT = { minute: 'per minute', call: 'per call', character: 'per character' };
+    async function loadTelnyxPrices(fresh) {
+      const seq = ++_tpSeq;
+      const el = document.getElementById('tpBody'); if (!el) return;
+      const range = document.getElementById('tpRange')?.value || 'today';
+      try {
+        const d = await api('/billing/telnyx/unit-costs?range=' + encodeURIComponent(range) + (fresh ? '&fresh=1' : ''));
+        if (seq !== _tpSeq) return;
+        renderTelnyxPrices(d);
+      } catch (e) {
+        if (seq !== _tpSeq) return;
+        el.innerHTML = '<span style="color:var(--danger)">' + esc(e.message) + '</span>';
+      }
+    }
+    function renderTelnyxPrices(d) {
+      const el = document.getElementById('tpBody'); if (!el) return;
+      const S = d.sms || {}, C = d.calls || {};
+      const tot = (S.total || 0) + (C.total || 0);
+      const pct = v => tot > 0 ? Math.round(v / tot * 100) + '%' : '—';
+      const groups = S.groups || [];
+      const partLine = groups.map(g => (g.country === 'IN' ? 'India' : g.country === 'US' ? 'US' : g.country) + ' ' + tpMoney(g.pricePerPart)).join(' · ');
+      const msgLine = groups.map(g => (g.country === 'IN' ? 'India' : g.country === 'US' ? 'US' : g.country) + ' ' + tpMoney(g.costPerMessage)).join(' · ');
+      const ansLine = (C.byCountry || []).filter(c => c.costPerAnsweredCall != null).map(c => (c.country === 'IN' ? 'India' : c.country === 'US' ? 'US' : c.country) + ' ' + tpMoney(c.costPerAnsweredCall)).join(' · ');
+      let h = '<div class="bl-cards tp-cards">' +
+        blCard('1 SMS costs (average)', tpMoney(S.costPerMessage), msgLine || 'no SMS in this period') +
+        blCard('1 SMS part (Telnyx price)', partLine ? partLine.split(' · ')[0].replace(/^\S+ /, '') : '—', partLine || '—') +
+        blCard('1 answered call costs', tpMoney(C.costPerAnsweredCall), ansLine || 'no answered calls') +
+        blCard('1 unanswered call costs', tpMoney(C.costPerUnansweredCall), 'no answer / not picked up') +
+        blCard('SMS total', tpMoney(S.total), (S.messages || 0) + ' SMS · ' + (S.parts || 0) + ' parts · ' + pct(S.total || 0) + ' of spend') +
+        blCard('Calls total', tpMoney(C.total), (C.calls || 0) + ' calls (' + (C.answered || 0) + ' answered) · ' + pct(C.total || 0) + ' of spend') +
+        '</div>';
+      if (tot > 0 && (S.total || 0) > (C.total || 0) * 3) {
+        h += '<div class="tf-alert low" style="margin:6px 0 10px">💡 <b>Most of the money goes to SMS, not calls:</b> ' + tpMoney(S.total) + ' on ' + (S.messages || 0) + ' SMS vs ' + tpMoney(C.total) + ' on ' + (C.calls || 0) + ' calls. ' +
+          'Telnyx charges SMS <b>per part</b> — a text longer than 160 characters (70 with emoji) is sent as 2+ parts and charged 2+ times. India SMS costs much more per part than US.' +
+          (S.failedCharged?.count ? ' Failed SMS are charged too: <b>' + S.failedCharged.count + ' failed cost ' + tpMoney(S.failedCharged.cost) + '</b>.' : '') + '</div>';
+      }
+      h += '<div class="tp-h">✉️ SMS — price per message</div><div style="overflow-x:auto"><table class="data-table" style="width:100%"><thead><tr><th>To</th><th>Sent from</th><th>SMS</th><th>Price per part</th><th>Parts per SMS</th><th>Carrier fee / SMS</th><th>Cost per SMS</th><th>Failed</th><th>Total</th></tr></thead><tbody>' +
+        (groups.length ? groups.map(g => '<tr><td data-label="To"><strong>' + esc(TP_COUNTRY[g.country] || g.country) + '</strong></td><td data-label="Sent from">' + esc(g.senderLabel) + '</td><td data-label="SMS">' + g.messages + '</td><td data-label="Price per part">' + tpMoney(g.pricePerPart) + '</td><td data-label="Parts per SMS">' + g.partsPerMessage + '</td><td data-label="Carrier fee">' + tpMoney(g.carrierFeePerMessage) + '</td><td data-label="Cost per SMS"><strong>' + tpMoney(g.costPerMessage) + '</strong></td><td data-label="Failed">' + (g.failed || 0) + '</td><td data-label="Total"><strong>' + tpMoney(g.total) + '</strong></td></tr>').join('')
+          : '<tr><td colspan="9" style="color:var(--muted)">No SMS in this period.</td></tr>') + '</tbody></table></div>';
+      h += '<div class="tp-h">📞 Calls — price per call</div><div style="overflow-x:auto"><table class="data-table" style="width:100%"><thead><tr><th>Country</th><th>Calls</th><th>Answered</th><th>Minutes billed</th><th>Carrier price / minute</th><th>Cost per call (avg)</th><th>Cost per answered call</th><th>Total</th></tr></thead><tbody>' +
+        ((C.byCountry || []).length ? C.byCountry.map(c => '<tr><td data-label="Country"><strong>' + esc(TP_COUNTRY[c.country] || c.country) + '</strong></td><td data-label="Calls">' + c.calls + '</td><td data-label="Answered">' + c.answered + '</td><td data-label="Minutes">' + c.minutes + '</td><td data-label="Carrier / min">' + tpMoney(c.carrierPerMinute) + '</td><td data-label="Per call">' + tpMoney(c.costPerCall) + '</td><td data-label="Per answered"><strong>' + tpMoney(c.costPerAnsweredCall) + '</strong></td><td data-label="Total"><strong>' + tpMoney(c.total) + '</strong></td></tr>').join('')
+          : '<tr><td colspan="8" style="color:var(--muted)">No calls in this period.</td></tr>') + '</tbody></table></div>';
+      h += '<div class="tp-h">🧾 What one call is made of (Telnyx price list)</div><div style="overflow-x:auto"><table class="data-table" style="width:100%"><thead><tr><th>Charge</th><th>Telnyx price</th><th>Used</th><th>Total</th><th>Average per call</th></tr></thead><tbody>' +
+        (C.components || []).map(c => '<tr><td data-label="Charge">' + esc(c.label) + '</td><td data-label="Price">' + (c.rate == null ? '—' : c.unit === 'character' ? tpMoney(c.rate * 1000) + ' per 1,000 characters' : tpMoney(c.rate) + ' ' + (TP_UNIT[c.unit] || c.unit)) + '</td><td data-label="Used">' + c.units + ' ' + esc(c.unit) + (c.units === 1 ? '' : 's') + '</td><td data-label="Total">' + tpMoney(c.total) + '</td><td data-label="Per call">' + tpMoney(c.perCall) + '</td></tr>').join('') + '</tbody></table></div>';
+      h += '<div class="tp-foot">From Telnyx Detail Records (exact charges, Telnyx days in UTC) · itemized total ' + tpMoney(d.itemizedTotal) +
+        ' · updated ' + new Date(d.fetchedAt).toLocaleTimeString() + '. If the balance dropped by more than this, the rest is account charges that are not tied to one call or SMS (phone number monthly rental, toll-free / messaging fees) — see Telnyx portal → Billing.' +
+        (S.pending ? ' ' + S.pending + ' SMS not billed yet (still sending).' : '') +
+        (d.errors?.length ? '<br><span style="color:var(--danger)">Some Telnyx data could not be read: ' + esc(d.errors.join('; ')) + '</span>' : '') + '</div>';
+      el.innerHTML = h;
+    }
     async function loadTelnyxFunds() {
       const seq = ++_tfSeq;
       const days = document.getElementById('tfDays')?.value || 14;
@@ -14653,6 +14976,7 @@
         if (seq !== _tfSeq) return;
         _tfData = d;
         renderTelnyxFunds();
+        loadTelnyxPrices();
       } catch (e) {
         if (seq !== _tfSeq) return;
         if (cards) cards.innerHTML = `<div class="bl-card" style="grid-column:1/-1;color:var(--danger)">${esc(e.message)}</div>`;

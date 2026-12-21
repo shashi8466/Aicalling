@@ -1863,6 +1863,17 @@ router.get('/prep365/automation/selection', prep365ServiceOrAdmin, async (req, r
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+/**
+ * GET /api/prep365/automation/report?key=s:<studentId>|p:<E.164>[&from=ISO&to=ISO]
+ *   Follow-up report for one student or parent: calls (recordings, transcripts), SMS
+ *   (Telnyx), emails (reported by Prep365), follow-up status and what needs attention. Admin.
+ */
+router.get('/prep365/automation/report', requireAdminRole, async (req, res) => {
+  try {
+    res.json(await require('../services/prep365Report').getFollowUpReport({ key: req.query.key, from: req.query.from || null, to: req.query.to || null }));
+  } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+
 /** GET /api/prep365/automation/calls/:id — one call record with transcript + summary (admin). */
 router.get('/prep365/automation/calls/:id', requireAdminRole, async (req, res) => {
   try {

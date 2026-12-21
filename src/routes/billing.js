@@ -125,6 +125,18 @@ router.get('/telnyx/account', async (req, res) => {
   } catch (e) { handleErr(res, e, 'telnyx-account'); }
 });
 
+// ── What Telnyx charges per call and per SMS (Detail Records) — admin only ──
+router.get('/telnyx/unit-costs', async (req, res) => {
+  try {
+    if (!isAdmin(req)) return res.status(403).json({ error: 'Admin access required' });
+    const range = String(req.query.range || 'today');
+    res.json(await require('../services/telnyxUnitCosts').unitCosts(range, { fresh: req.query.fresh === '1' }));
+  } catch (e) {
+    if (e.status === 400) return res.status(400).json({ error: e.message });
+    handleErr(res, e, 'telnyx-unit-costs');
+  }
+});
+
 // ── Telnyx reconciliation (Detail Records → actual cost) ────────────────────
 router.get('/telnyx/reconcile/status', async (req, res) => {
   try { res.json(await telnyx.reconcileStatus()); }
