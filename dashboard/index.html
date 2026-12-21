@@ -5995,7 +5995,7 @@
                     <option value="callable">Callable Only</option>
                     <option value="test_selected">On Test Mode list</option>
                     <option value="auto_due">Automation: due / queued</option>
-                    <option value="auto_waiting">Automation: waiting (SMS window)</option>
+                    <option value="auto_waiting">Automation: waiting (for Prep365 SMS + email)</option>
                     <option value="auto_resolved">Caught up after reminder</option>
                   </select>
                 </div>
@@ -6100,12 +6100,15 @@
                 <summary>Follow-up settings</summary>
                 <div class="p365-follow-grid">
                   <input type="hidden" id="p365SetRetry"><label>No answer <span style="font-weight:600">→ next local day</span><small>Production: max one automated call per student per day · Test Mode: no daily limit</small></label>
-                  <label>Progress recheck after <span><input type="number" id="p365SetRecheck" min="24" max="96" step="12"> h</span><small>after the student / parent call (24–96)</small></label>
+                  <input type="hidden" id="p365SetRecheck"><label>Progress recheck <span style="font-weight:600">→ after 3 full days</span><small>Day 1 call · Day 2–3 no calls · Day 4 recheck of the same activities (fixed)</small></label>
                   <label>Parent calls per escalation <span><input type="number" id="p365SetParentMax" min="1" max="10"></span><small>then “needs counselor”</small></label>
                   <label class="p365-fast" title="Test Mode only — retry after 3 min, recheck after 5 min, parent retry after 5 min">
                     <span><input type="checkbox" id="p365SetFast"> Fast timers (Test Mode only)</span><small>3 min retry · 5 min recheck — to test the whole cycle quickly</small></label>
                   <button type="button" class="btn btn-primary btn-sm" onclick="savePrep365FollowSettings()">Save</button>
                 </div>
+                <div style="font-size:11.5px;color:#475569;margin-top:8px;line-height:1.55"><b>SMS + email first:</b> in Production, Prep365 sends the SMS + email and our call follows <b>2 minutes later</b> (Day-1 calls come only from Prep365; before each follow-up call we ask Prep365 to send the SMS + email first — if both fail, the call is held).<br><b>Follow-up timeline:</b> Day 1 — call the student about the pending activities · Day 2–3 — no calls (tracking progress) · Day 4 — recheck the <b>same</b> activities against Day 1.
+                  <b>Progress</b> (activities completed, a test attempted, Custom Prep tasks done) → follow-up stops; leftover activities can be followed up again after 7 days.
+                  <b>No progress</b> → 2nd student call, then another 3 days and repeat. “Students, then parent”: the parent is called after the 2nd student call. A different pending activity never triggers this follow-up — it is judged on its own.</div>
                 <div style="font-size:11.5px;color:#64748B;margin-top:6px">Production rules: students max <b>1 automated call per local day</b> · parents <b>1 per local day</b>. Test Mode: no daily limit — use <b>↻ Call again</b> on a Test-list student (Students tab) to call them again. Always: calls only <b>8 AM – before 11 PM</b> US local time (DST-aware) and <b>8 AM – before 10 PM IST</b> for India.</div>
               </details>
               </div>
@@ -9012,6 +9015,8 @@
       needs_counselor: ['Needs counselor', 'chip-rose'],
       due_next:     ['New round', 'chip-blue'],
       idle:         ['No escalation', 'chip-slate'],
+      waiting_notification: ['SMS + email → call in 2 min', 'chip-amber'],
+      notify_failed: ['Held — SMS/email failed', 'chip-rose'],
     };
     const P365_STAGE_LABELS = { student_first: 'Student · 1st call', student_second: 'Student · after no answer', student_recheck: 'Student · after recheck', parent_escalation: 'Parent escalation', parent_followup: 'Parent follow-up', manual: 'Manual call' };
     const P365_FOLLOW_LABELS = { student_retry: 'Next-day call', progress_recheck: 'Progress recheck', parent_retry: 'Parent retry' };
@@ -9446,7 +9451,7 @@
     async function savePrep365FollowSettings() {
       const num = id => Number(document.getElementById(id)?.value);
       await savePrep365Automation({
-        retryMinutes: num('p365SetRetry'), recheckHours: num('p365SetRecheck'), parentMaxCalls: num('p365SetParentMax'),
+        retryMinutes: num('p365SetRetry'), parentMaxCalls: num('p365SetParentMax'),
         testFastTimers: Boolean(document.getElementById('p365SetFast')?.checked),
       }, 'Follow-up settings saved');
     }
@@ -10017,7 +10022,7 @@
           if (calledFilter === 'callable' && !rec.callable) return false;
           if (calledFilter === 'test_selected' && !p365RecOnTestList(rec)) return false;
           if (calledFilter === 'auto_due' && !['due', 'queued', 'deferred'].includes(auto?.status)) return false;
-          if (calledFilter === 'auto_waiting' && auto?.status !== 'waiting') return false;
+          if (calledFilter === 'auto_waiting' && !['waiting', 'waiting_notification'].includes(auto?.status)) return false;
           if (calledFilter === 'auto_resolved' && auto?.status !== 'resolved') return false;
         }
         return true;
@@ -10188,7 +10193,7 @@
           const autoSt = p365AutoState(s)?.status;
           if (calledFilter === 'test_selected' && !p365OnTestList(s)) return false;
           if (calledFilter === 'auto_due' && !['due', 'queued'].includes(autoSt)) return false;
-          if (calledFilter === 'auto_waiting' && autoSt !== 'waiting') return false;
+          if (calledFilter === 'auto_waiting' && !['waiting', 'waiting_notification'].includes(autoSt)) return false;
           if (calledFilter === 'auto_resolved' && autoSt !== 'resolved') return false;
         }
 

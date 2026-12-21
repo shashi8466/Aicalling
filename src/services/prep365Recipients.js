@@ -346,5 +346,5 @@ function toView(rec, now = Date.now()) {
 module.exports = {
   buildRecipients, childrenNeedingAttention, studentAttention, codesOf, studentOptedOut, toView,
   CATEGORIES, CATEGORY_LABELS, AUTOMATED_CATEGORIES, categoriesOf, normaliseCategories,
-  itemsOf, progressBaseline, outstandingItems, escalationFacts, profileTimeZone,
+  itemsOf, progressBaseline, outstandingItems, escalationFacts, profileTimeZone, planKeyOf: planKey,
 };

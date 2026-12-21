@@ -1,14 +1,28 @@
 /**
  * Prep365 automated AI calls — continuous engagement cycle.
  *
- *   Prep365 flags a student → (production: SMS window) → STUDENT round:
- *     attempt 1 → if no answer, attempt 2 ~2.5 h later (max 2 attempts per
- *     recipient-local day) → PROGRESS RECHECK ~48 h after the round →
- *       improved (original items done / progress made) → resolved, no more calls
- *       still behind → PARENT ESCALATION (verified linked parent only) →
- *         answered  → recheck again ~48 h later (repeat, max `parent_max_calls`)
- *         no answer → next attempt the following local day (rechecked first)
- *       exhausted → "needs counselor" (no more automatic calls)
+ *   SMS + email first, call 2 minutes later (production):
+ *     Prep365 detects the student/parent, sends SMS + email (T=0) and passes the call
+ *     request (eventId + notification status/dispatch time) → we call at dispatch + 2 min
+ *     (precise timer, fresh Prep365 data: activity done → cancelled; calling hours apply).
+ *     Our engine places NO Day-1 calls of its own. For OUR follow-ups (Day-4 2nd call,
+ *     parent call, retries) we first ask Prep365 (POST {PREP365_BASE_URL}/notify, eventId
+ *     "ac:<recipient>:<stage>:<day>") to send SMS + email, and call 2 min after it confirms.
+ *     SMS and email both failed → the call is held and recorded (PREP365_NOTIFY_FAIL_POLICY).
+ *     Env: PREP365_DAY1_SOURCE=engine (old SMS window), PREP365_FOLLOWUP_NOTIFY=off.
+ *
+ *   Prep365 flags a student → follow-up timeline:
+ *     Day 1   call the student about the pending activities (the ORIGINAL items +
+ *             a Day-1 progress baseline are stored). No answer → next local day.
+ *     Day 2–3 no calls.
+ *     Day 4   (3 full days after the answered call) recheck the SAME items:
+ *       progress (an item done, a test attempted, Custom Prep tasks done) → follow-up
+ *         stops; leftover original items may start a new episode after 7 days
+ *       no progress → 2nd student call → another 3 days → repeat. "Students, then
+ *         parent": after the 2nd student call the verified linked parent is called
+ *         (answered → recheck 3 days later, max `parent_max_calls`, then "needs counselor").
+ *     A DIFFERENT pending activity never triggers/extends the follow-up; it is judged
+ *     on its own as a new episode.
  *
  * Who may be called
  *   Test Mode ON  → only Test-list recipients (typed: a selected student never
@@ -58,10 +72,25 @@ const OPEN_REQUEST = ['accepted', 'deferred'];
 const REQUEST_TTL_MS = 7 * 86400000;
 const DIAL_RETRY_MS = 30 * 60 * 1000;             // provider refused (never rang) → retry
 const MAX_STUDENT_ROUNDS = 1000;                  // 'students' audience: keep following up until the work is done
+const RECHECK_HOURS = 72;                         // Follow-up timeline: recheck after 3 FULL days (call Day 1 → recheck Day 4)
+const STUDENT_CALLS_BEFORE_PARENT = 2;            // "Students, then parent": the parent is called only after the 2nd student call
+const LEFTOVER_COOLDOWN_DAYS = 7;                 // progress → follow-up stops; leftover original activities can restart after 7 days
 const STUDENT_CALLS_PER_DAY = 1;                  // Production hard rule: max ONE automated call per student per local day
 const TEST_CALLS_PER_DAY = 100;                   // Test Mode: effectively no daily limit (Test-list recipients only)
 const ACTIVE_STAGES = ['student_calling', 'monitoring', 'escalated', 'parent_monitoring', 'needs_counselor'];
 const COUNTED = r => r.outcome !== 'cancelled' && !(r.outcome === 'failed' && !r.telnyx_call_id);   // attempts that rang or are in flight
+// "SMS + email first (Prep365), our call exactly 2 minutes later."
+const NOTIFY_LEAD_MS = 2 * 60000;
+const NOTIFY_ASK_RETRY_MS = 15 * 60000;           // our follow-up: re-ask Prep365 if it hasn't confirmed the SMS + email
+const NOTIFY_ASK_MAX = 3;                         // …then hold that follow-up call (recorded, never silently called)
+const NOTIFY_SENT = /^(sent|delivered|queued|accepted|success|ok|dispatched)$/i;
+const NOTIFY_FAILED = /^(failed|failure|error|undelivered|rejected|bounced)$/i;
+// Production Day-1 calls come only from Prep365 requests (PREP365_DAY1_SOURCE=engine → old 2-hour SMS window).
+const day1FromPrep365 = () => process.env.PREP365_DAY1_SOURCE !== 'engine';
+// Production follow-ups first ask Prep365 to send SMS + email (PREP365_FOLLOWUP_NOTIFY=off → call directly).
+const followUpNotify = () => process.env.PREP365_FOLLOWUP_NOTIFY !== 'off';
+// Both SMS and email failed: 'hold' (default — no call, recorded) or 'call' (call anyway, recorded).
+const notifyFailPolicy = () => (process.env.PREP365_NOTIFY_FAIL_POLICY === 'call' ? 'call' : 'hold');
 
 let running = false;
 let lastRun = null;
@@ -117,7 +146,7 @@ function timers(settings) {
     retryMs: fast ? 3 * 60000 : settings.retryMinutes * 60000,
     // No answer → the next call is on the student's NEXT local day (8 AM their time), after a fresh recheck.
     retryAt: (phone, now) => (fast ? new Date(now.getTime() + 3 * 60000) : CW.nextLocalMorning(phone, now)),
-    recheckMs: fast ? 5 * 60000 : settings.recheckHours * 3600000,
+    recheckMs: fast ? 5 * 60000 : RECHECK_HOURS * 3600000,     // fixed: 3 full days (the recheck_hours setting is no longer used)
     parentRetryAt: (phone, now) => (fast ? new Date(now.getTime() + 5 * 60000) : CW.nextLocalMorning(phone, now)),
     parentPerDay: settings.testMode ? TEST_CALLS_PER_DAY : settings.parentAttemptsPerDay,
   };
@@ -345,6 +374,159 @@ async function setRequest(requestId, patch) {
   await supabase.from('prep365_automation_requests').update({ ...patch, updated_at: new Date().toISOString() }).eq('request_id', requestId).then(() => {}, () => {});
 }
 
+// ── SMS + email first (Prep365), call 2 minutes later ───────────────────────
+const validTime = v => { const t = v ? Date.parse(v) : NaN; return Number.isFinite(t) ? t : null; };
+const channelStatus = v => {
+  const s = String((v && typeof v === 'object' ? v.status : v) || '').trim().toLowerCase();
+  return s ? (NOTIFY_SENT.test(s) ? 'sent' : NOTIFY_FAILED.test(s) ? 'failed' : s) : null;
+};
+/**
+ * What Prep365 reports about its SMS + email for one follow-up event.
+ * Accepts { notification: { sms, email, dispatchedAt, callAt } } or flat smsStatus / emailStatus /
+ * notifiedAt / callAt. The call is placed 2 minutes after the dispatch was initiated
+ * (never earlier — an earlier callAt is moved to dispatch + 2 min).
+ * @returns {{ reported, sms, email, dispatchedAt, callAt, sent, allFailed, errors }}
+ */
+function readNotification(body = {}, now = new Date()) {
+  const n = body.notification || body.notifications || {};
+  const sms = channelStatus(n.sms ?? n.smsStatus ?? body.smsStatus);
+  const email = channelStatus(n.email ?? n.emailStatus ?? body.emailStatus);
+  const nowMs = now.getTime();
+  let dispatched = validTime(n.dispatchedAt || n.sentAt || n.notifiedAt || body.notifiedAt || body.notificationSentAt || body.dispatchedAt);
+  const askedCall = validTime(n.callAt || body.callAt || body.scheduledCallAt);
+  const reported = Boolean(sms || email || dispatched || askedCall);
+  if (!reported) return { reported: false, sms: null, email: null, dispatchedAt: null, callAt: null, sent: false, allFailed: false, errors: '' };
+  if (!dispatched || dispatched > nowMs) dispatched = Math.min(dispatched || nowMs, nowMs);
+  const earliest = dispatched + NOTIFY_LEAD_MS;
+  const callAt = Math.max(askedCall || earliest, earliest);
+  const sent = sms === 'sent' || email === 'sent';
+  const allFailed = !sent && (sms === 'failed' || email === 'failed');
+  const errors = [n.smsError || body.smsError ? `SMS: ${n.smsError || body.smsError}` : '', n.emailError || body.emailError ? `Email: ${n.emailError || body.emailError}` : '']
+    .filter(Boolean).join('; ').slice(0, 300);
+  return { reported, sms, email, dispatchedAt: new Date(dispatched).toISOString(), callAt: new Date(callAt).toISOString(), sent, allFailed, errors };
+}
+/** Request status after the notification report: notify_failed (policy 'hold') or the given status. */
+function notificationVerdict(n, status, reason) {
+  if (!n.reported || !['accepted', 'deferred'].includes(status)) return [status, reason];
+  const what = `SMS ${n.sms || 'not reported'}, email ${n.email || 'not reported'}`;
+  if (n.allFailed) {
+    if (notifyFailPolicy() === 'hold') return ['notify_failed', `SMS and email both failed (${what}${n.errors ? ' — ' + n.errors : ''}) — call held. Resend this eventId after a successful dispatch.`];
+    return [status, `SMS and email both failed (${what}) — calling anyway (policy: call)`];
+  }
+  if (n.sms === 'failed' || n.email === 'failed') return [status, `${what} — call 2 minutes after the dispatch`];
+  return [status, reason];
+}
+const notificationRecord = n => (n.reported ? { sms: n.sms, email: n.email, dispatchedAt: n.dispatchedAt, errors: n.errors || '' } : null);
+/** The time a request may be called (null = right away). */
+const callAtOf = req => validTime(req?.payload?.callAt);
+
+/** Precise one-off runs (e.g. exactly 2 minutes after Prep365's SMS + email). */
+const atTimers = new Map();
+function scheduleAt(id, when, trigger) {
+  if (process.env.PREP365_AUTOMATION === 'off' || !id) return;
+  const ms = (validTime(when) || 0) - Date.now();
+  if (ms <= 0) return runSoon(trigger, 1000);
+  if (atTimers.has(id)) return;
+  const fire = async () => {
+    atTimers.delete(id);
+    // Fresh Prep365 data at call time: a student who finished the activity is not called.
+    const r = await runOnce({ sync: true, trigger }).catch(() => null);
+    if (r?.skipped === 'already-running') { const t = setTimeout(fire, 3000); if (t.unref) t.unref(); atTimers.set(id, t); }
+  };
+  const t = setTimeout(fire, Math.min(ms + 500, 2 ** 31 - 1));
+  if (t.unref) t.unref();
+  atTimers.set(id, t);
+}
+
+/** Sends our "please send SMS + email" ask to Prep365. Replaceable in tests. */
+let notifyTransport = async body => {
+  const axios = require('axios');
+  const url = process.env.PREP365_NOTIFY_URL || `${prep365Svc.baseUrl}/notify`;
+  const key = prep365Svc.getApiKey();
+  if (!key) throw new Error('PREP365_API_KEY is not configured');
+  const res = await axios.post(url, body, { headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'application/json' }, timeout: 15000 });
+  return res.data || {};
+};
+/** Follow-up asks we sent to Prep365 (event ids "ac:…"), last 3 days. */
+async function loadAsks(now) {
+  const since = new Date(now.getTime() - 3 * 86400000).toISOString();
+  const rows = await selectAll('prep365_automation_requests', '*', q => q.like('event_id', 'ac:%').gte('received_at', since));
+  return new Map(rows.map(r => [r.event_id, r]));
+}
+/** Applies a notification report to a stored request row → { status, callAt }. */
+async function applyNotification(row, n, nowIso) {
+  const [status, reason] = notificationVerdict(n, 'accepted', '');
+  const payload = { ...(row.payload || {}), notification: notificationRecord(n), callAt: status === 'accepted' ? n.callAt : null };
+  await supabase.from('prep365_automation_requests').update({ status, reason, payload, updated_at: nowIso }).eq('request_id', row.request_id);
+  if (status === 'accepted') scheduleAt(row.request_id, n.callAt, 'notified:' + row.event_id);
+  return { status, reason, callAt: payload.callAt };
+}
+
+/**
+ * Production call without a Prep365 request (our follow-up: 2nd student call, parent call,
+ * retry): ask Prep365 to send the SMS + email first. The call is placed 2 minutes after
+ * Prep365 confirms the dispatch (in the response, or later via POST /requests with the
+ * same eventId). One eventId per recipient·stage·local day → no duplicate SMS / email.
+ */
+async function requestNotification(d, asks, now, mode, enabled) {
+  const { rec, st, stage, day, kids } = d;
+  const iso = now.toISOString();
+  const eventId = `ac:${rec.key}:${stage}:${day}`;
+  const ask = asks.get(eventId);
+  const hold = detail => { st.status = 'notify_failed'; st.status_detail = detail; };
+  const wait = detail => { st.status = 'waiting_notification'; st.status_detail = detail; };
+  if (ask && ask.status === 'notify_failed') return hold(`Follow-up call held — ${ask.reason}`);
+  if (ask && ask.status !== 'awaiting_notification') return wait(`Today's follow-up already handled (${ask.status})`);
+  if (ask && now - Date.parse(ask.updated_at) < NOTIFY_ASK_RETRY_MS) {
+    return wait(`Asked Prep365 to send SMS + email (${fmtLocal(ask.updated_at)}) — the call follows 2 minutes after they confirm`);
+  }
+  const asksSoFar = ask?.payload?.asks || 0;
+  if (ask && asksSoFar >= NOTIFY_ASK_MAX) {
+    const reason = `Prep365 did not confirm the SMS + email after ${asksSoFar} requests${ask.payload?.lastError ? ' (' + ask.payload.lastError + ')' : ''}`;
+    await supabase.from('prep365_automation_requests').update({ status: 'notify_failed', reason, updated_at: iso }).eq('request_id', ask.request_id);
+    asks.set(eventId, { ...ask, status: 'notify_failed', reason });
+    return hold(`Follow-up call held — ${reason}`);
+  }
+  if (isDryRun()) return wait('DRY RUN — would ask Prep365 to send SMS + email, then call 2 minutes later');
+  const parent = rec.type === 'parent';
+  const linked = kids.map(k => String(k.student?.id || ''));
+  const payload = { origin: 'ai-calling', mode, stage, asks: asksSoFar + 1, lastAskAt: iso, recipientType: rec.type, studentId: parent ? linked[0] : rec.id, linkedStudentIds: linked };
+  let row = ask;
+  if (row) {
+    await supabase.from('prep365_automation_requests').update({ payload: { ...row.payload, ...payload }, updated_at: iso }).eq('request_id', row.request_id);
+    row = { ...row, payload: { ...row.payload, ...payload }, updated_at: iso };
+  } else {
+    const { data, error } = await supabase.from('prep365_automation_requests').insert({
+      event_id: eventId, recipient_key: rec.key, recipient_type: rec.type, student_id: payload.studentId, status: 'awaiting_notification',
+      reason: 'Waiting for Prep365 to send SMS + email', payload, received_at: iso, updated_at: iso,
+    }).select('*').single();
+    if (error) return wait('Could not record the SMS + email request: ' + error.message);
+    row = data;
+  }
+  asks.set(eventId, row);
+  const cfg = require('../config');
+  const body = {
+    eventId, recipientType: parent ? 'Parent' : 'Student', studentId: payload.studentId, linkedStudentIds: linked,
+    ...(parent ? { parentPhone: rec.phone, parentId: rec.profileIds?.[0] || null } : {}),
+    reasonCodes: [...new Set(kids.flatMap(k => R.codesOf(k, enabled)))], stage, followUp: true, callDelaySeconds: NOTIFY_LEAD_MS / 1000,
+    callbackUrl: `${String(cfg.server?.baseUrl || '').replace(/\/+$/, '')}/api/prep365/automation/requests`,
+  };
+  let res;
+  try { res = await notifyTransport(body); } catch (e) {
+    const msg = String(e.response?.status ? `HTTP ${e.response.status}` : e.message).slice(0, 200);
+    await supabase.from('prep365_automation_requests').update({ payload: { ...row.payload, lastError: msg }, updated_at: iso }).eq('request_id', row.request_id);
+    logger.warn(`[P365-AUTO] SMS + email request ${eventId} failed: ${msg}`);
+    return wait(`Couldn't reach Prep365 to send SMS + email (${msg}) — retrying in 15 min`);
+  }
+  const n = readNotification(res || {}, now);
+  if (!n.reported) return wait('Asked Prep365 to send SMS + email — the call follows 2 minutes after they confirm');
+  const v = await applyNotification(row, n, iso);
+  asks.set(eventId, { ...row, status: v.status, reason: v.reason });
+  if (v.status === 'notify_failed') return hold(`Follow-up call held — ${v.reason}`);
+  st.next_action_at = v.callAt;
+  return wait(`Prep365 sent SMS + email — call at ${fmtLocal(v.callAt)}`);
+}
+
 /**
  * Current recipients.
  *  Production (default): Prep365's attention feed (synced list) — only students who need attention.
@@ -363,7 +545,51 @@ async function currentRecipients({ testMode = false } = {}) {
     }
   }
   const store = await prep365Store.getStudents();
-  return R.buildRecipients(store.students || [], dnc);
+  const feed = store.students || [];
+  // Production: Prep365's attention feed skips recently contacted students, so a student in
+  // an open follow-up (Day 4 recheck, 2nd call, parent) can be missing from it. Take their
+  // CURRENT data from the all-students list so the follow-up is judged on real progress.
+  const missingActive = new Set();
+  try {
+    const inFeed = new Set(feed.map(x => String(x.student?.id || '')));
+    const active = [...(await loadStates()).values()].filter(st => (st.recipient_type || keyType(st.student_id)) === 'student'
+      && ACTIVE_STAGES.includes(st.stage) && st.flow?.mode !== 'test' && !inFeed.has(String(st.student_id).slice(2)));
+    if (active.length) {
+      const want = new Set(active.map(st => String(st.student_id).slice(2)));
+      let extra = [];
+      try { extra = ((await prep365Svc.fetchAllStudents()).students || []).filter(x => want.has(String(x.student?.id || ''))); }
+      catch (e) { logger.warn('[P365-AUTO] all-students list unavailable for open follow-ups: ' + e.message); }
+      const got = new Set(extra.map(x => String(x.student?.id || '')));
+      for (const id of want) if (!got.has(id)) missingActive.add('s:' + id);
+      if (extra.length) return { ...R.buildRecipients([...feed, ...extra], dnc), missingActive };
+    }
+  } catch (e) { logger.warn('[P365-AUTO] open follow-up lookup failed: ' + e.message); }
+  return { ...R.buildRecipients(feed, dnc), missingActive };
+}
+
+/** Progress since the Day-1 baseline on the ORIGINAL items (a topic done, a test taken, Custom Prep tasks done). */
+function progressOn(flow, s, enabled) {
+  const items = flow.items || [];
+  const cur = new Set(R.itemsOf(s, enabled));
+  const still = items.filter(i => cur.has(i));
+  const notes = [];
+  if (still.length < items.length) notes.push(`${items.length - still.length} of ${items.length} activit${items.length === 1 ? 'y' : 'ies'} completed`);
+  const better = R.outstandingItems(still, s, enabled, flow.baseline || {});
+  if (better.length < still.length) notes.push(`${still.length - better.length} improved`);
+  const b = flow.baseline || {};
+  const t = s.tests?.lastTestAt, bt = b.lastTestAt;
+  if (t && (!bt || Date.parse(t) > Date.parse(bt))) notes.push('attempted a test');
+  for (const p of s.customPrep || []) {
+    const key = R.planKeyOf ? R.planKeyOf(p) : null;
+    const bp = key ? b.plans?.[key] : null;
+    if (bp && bp.completedTasks != null && (p.completedTasks ?? 0) > bp.completedTasks) { notes.push('Custom Prep tasks done'); break; }
+  }
+  return { progress: notes.length > 0, note: notes.join(', '), still };
+}
+/** Leftover original activities in their 7-day cooldown (after an improved follow-up), or null. */
+function activeCooldown(flow, now) {
+  const c = flow?.cooldown;
+  return c && Array.isArray(c.items) && c.items.length && Date.parse(c.until) > now.getTime() ? c : null;
 }
 
 function freshFlow(s, enabled, iso) {
@@ -404,13 +630,26 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
     await reconcileStale(now).catch(e => logger.warn('[P365-AUTO] stale-call recovery failed: ' + e.message));
     // OFF (Test Mode and Production both off): data refresh + bookkeeping only — never a call.
     if (!settings.automationOn) return finishRun({ ok: true, off: true, called: 0, reason: 'automation is OFF (Test Mode and Production are both off)', startedAt, trigger, counts: {} });
-    const { students, parents } = await currentRecipients({ testMode: settings.testMode });
-    const [states, live, requests, att] = await Promise.all([
+    const { students, parents, missingActive = new Set() } = await currentRecipients({ testMode: settings.testMode });
+    const [states, live, requests, att, asks] = await Promise.all([
       loadStates(), prep365Calling.getRecipientCallState(), loadOpenRequests(now), attemptCounts(now),
+      settings.testMode ? new Map() : loadAsks(now),
     ]);
     const T = timers(settings);
     const enabled = settings.enabledReasons;
     const mode = settings.testMode ? 'test' : 'production';
+    // Production: Day-1 calls come only from Prep365 requests (SMS + email first, call 2 min later).
+    const prep365Day1 = mode === 'production' && day1FromPrep365();
+    const DAY1_WAIT = 'Waiting for Prep365 — it sends SMS + email first, then asks for our call 2 minutes later';
+    /** A request whose call time (dispatch + 2 min) is still ahead → hold it, run exactly then. */
+    const holdFor = (req, st, zone) => {
+      const at = callAtOf(req);
+      if (!at || at <= now.getTime()) return false;
+      st.status = 'waiting_notification'; st.next_action_at = new Date(at).toISOString(); counts.waiting++;
+      st.status_detail = `Prep365 sent SMS + email — call at ${fmtLocal(at, zone)} (2 minutes later)`;
+      scheduleAt(req.request_id, st.next_action_at, 'notified:' + req.event_id);
+      return true;
+    };
     const waitMs = mode === 'test' ? 0 : settings.waitMinutes * 60000;
     let productionSince = 0;
     if (mode === 'production') {
@@ -520,33 +759,49 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
         continue;
       }
       seen.add(rec.key);
-      counts.studentsNeedingAttention++;
+      // ── Follow-up timeline (Production; Test Mode uses the same rules) ──────────
+      // Day 1 call about the ORIGINAL items → Day 2–3 no calls → Day 4 (3 full days) recheck
+      // of those same items against the Day-1 baseline: progress → follow-up stops;
+      // no progress → 2nd student call → another 3 days → repeat ("Students, then parent":
+      // the parent is called after the 2nd student call). A DIFFERENT pending activity never
+      // extends or triggers this follow-up — it is judged on its own as a new episode.
+      const cool = activeCooldown(prev?.flow, now);
       let flow = prevActive ? { ...freshFlow(s, enabled, iso), ...prev.flow } : freshFlow(s, enabled, iso);
       flow.mode = mode;                                   // which mode this episode belongs to (see otherMode above)
       let stage = prevActive ? prev.stage : 'student_calling';
       let newEpisode = !prevActive;
-      if (!flow.called) { flow.items = cur; flow.baseline = R.progressBaseline(s); }
-      let outstanding = R.outstandingItems(flow.items, s, enabled, flow.baseline);
-      const stillFlagged = flow.items.filter(i => cur.includes(i));
-      let progressNote = null;
-      if (flow.called && !stillFlagged.length) {
-        // Everything the call was about is done; what is flagged now is genuinely new.
-        flow = { ...freshFlow(s, enabled, iso), mode }; stage = 'student_calling'; newEpisode = true; outstanding = flow.items;
-      } else if (flow.called && settings.audience === 'students' && stillFlagged.length < flow.items.length) {
-        // Students only: completed items are resolved and dropped; the schedule (next-day retry or
-        // 2-day recheck) stays, and the next call covers only what is still pending.
-        progressNote = `Progress made (${flow.items.length - stillFlagged.length} of ${flow.items.length} item(s) done)`;
-        Object.assign(flow, { items: stillFlagged, progressAt: iso, progressNote });
-        outstanding = stillFlagged;
-        progressNote = null;
-      } else if (flow.called && settings.audience !== 'students' && (stillFlagged.length < flow.items.length || outstanding.length < stillFlagged.length)) {
-        // Progress since the last baseline (a topic done, logged in, took a test, fewer
-        // Custom Prep tasks behind): no escalation — keep monitoring from the new baseline.
-        progressNote = `Progress made (${flow.items.length - outstanding.length} of ${flow.items.length} item(s) improved)`;
-        Object.assign(flow, { items: stillFlagged, baseline: R.progressBaseline(s), roundAttempts: 0, nextAttemptAt: null, nextParentAttemptAt: null, escalatedItems: [] });
-        stage = 'monitoring';
-        outstanding = stillFlagged;
+      if (!flow.called) {
+        // Not called yet: the episode is about what is pending now, minus leftovers in their 7-day cooldown.
+        flow.items = cool ? cur.filter(i => !cool.items.includes(i)) : cur;
+        flow.baseline = R.progressBaseline(s);
       }
+      if (cool) flow.cooldown = cool;
+      if (flow.called) {
+        const pg = progressOn(flow, s, enabled);
+        if (!pg.still.length) {
+          // Everything the call was about is done; what is flagged now is genuinely new (judged separately).
+          flow = { ...freshFlow(s, enabled, iso), mode, ...(cool ? { cooldown: cool } : {}) };
+          if (cool) flow.items = flow.items.filter(i => !cool.items.includes(i));
+          stage = 'student_calling'; newEpisode = true;
+        } else if (pg.progress) {
+          // Progress on the original activities → stop follow-up. Leftovers may restart after 7 days.
+          const until = new Date(now.getTime() + LEFTOVER_COOLDOWN_DAYS * 86400000).toISOString();
+          const items = [...new Set([...(cool?.items || []), ...pg.still])];
+          next.set(rec.key, { ...resolvedRow(prev, iso, `Progress after the call (${pg.note}) — follow-up stopped`),
+            signature: cur.join(';'), last_seen_at: iso, flow: { ...flow, cooldown: { items, until }, progressAt: iso, progressNote: pg.note } });
+          counts.resolved++;
+          continue;
+        }
+      }
+      if (!flow.items.length) {
+        // Only leftovers in their cooldown are pending → no new episode yet.
+        if (prev) next.set(rec.key, { ...prev, status: 'cooldown', last_seen_at: iso, next_action_at: cool.until, updated_at: iso,
+          status_detail: `Improved after the last call — remaining activities can be followed up again from ${fmtLocal(cool.until)}` });
+        counts.cooldown++;
+        continue;
+      }
+      counts.studentsNeedingAttention++;
+      const outstanding = R.outstandingItems(flow.items, s, enabled, flow.baseline);
       const st = {
         student_id: rec.key, recipient_type: 'student', display_name: rec.name, phone: rec.phone || null,
         linked_student_ids: [sid], signature: cur.join(';'),
@@ -554,14 +809,9 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
         last_called_at: prev?.last_called_at || null, last_called_signature: prev?.last_called_signature || null,
         last_lead_id: prev?.last_lead_id || null, last_mode: prev?.last_mode || null, resolved_at: null,
         status: 'waiting', status_detail: '', updated_at: iso,
-        stage, next_action_at: null, recheck_at: prevActive ? prev.recheck_at : null,
-        escalation_status: prevActive ? prev.escalation_status : null, flow,
+        stage, next_action_at: null, recheck_at: prevActive && !newEpisode ? prev.recheck_at : null,
+        escalation_status: prevActive && !newEpisode ? prev.escalation_status : null, flow,
       };
-      if (progressNote) {
-        st.recheck_at = new Date(now.getTime() + T.recheckMs).toISOString();
-        if (prev?.stage === 'escalated' || prev?.escalation_status === 'pending' || prev?.escalation_status === 'parent_no_answer') st.escalation_status = 'cancelled';
-        flow.progressAt = iso; flow.progressNote = progressNote;
-      }
       const tz = R.profileTimeZone(rec) || req?.payload?.timeZone || null;
       const sAllowed = studentAllowed(settings, rec.key);
       const cands = parentCandidates(sid, parentsByStudent, settings);
@@ -576,8 +826,12 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
         Object.assign(flow, { called: true, direct, escalatedAt: iso, escalatedItems: outstanding, nextParentAttemptAt: null });
         if (!again) flow.parentAttempts = 0;
       };
-      const inWait = !req && Date.parse(st.attention_since) + waitMs > now.getTime()
-        && !(mode === 'production' && Date.parse(st.attention_since) <= productionSince);
+      // Day 1 waits: production → for Prep365's request (it sends SMS + email first);
+      // PREP365_DAY1_SOURCE=engine → the old SMS window after attention_since.
+      const inWait = prep365Day1 ? (!req && !flow.called)
+        : !req && Date.parse(st.attention_since) + waitMs > now.getTime()
+          && !(mode === 'production' && Date.parse(st.attention_since) <= productionSince);
+      const waitText = prep365Day1 ? DAY1_WAIT : null;
 
       if (prev && prev.status === 'dial_failed' && now - Date.parse(prev.updated_at) < DIAL_RETRY_MS && st.stage !== 'escalated') {
         st.status = 'dial_failed'; st.status_detail = prev.status_detail; st.updated_at = prev.updated_at;
@@ -587,13 +841,17 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
         const directOk = parentPath && (mode === 'production' || settings.audience === 'parents');
         if (!sAllowed) {
           if (directOk && !studentOut && !inWait) escalate(true);
-          else if (directOk && inWait) { st.status = 'waiting'; st.status_detail = `SMS window — parent call from ${fmtLocal(Date.parse(st.attention_since) + waitMs)}`; counts.waiting++; }
+          else if (directOk && inWait) { st.status = 'waiting'; st.status_detail = waitText || `SMS window — parent call from ${fmtLocal(Date.parse(st.attention_since) + waitMs)}`; counts.waiting++; }
           else { st.status = 'not_selected'; st.status_detail = mode === 'test' ? 'Not on the Test list' : `Production calls: ${settings.audience}`; if (req) await setRequest(req.request_id, { status: 'rejected', reason: st.status_detail }); }
+        } else if (req && holdFor(req, st, CW.checkContactWindow(rec.phone, now, tz).zones[0])) {
+          // SMS + email sent by Prep365 — the call is placed exactly 2 minutes after the dispatch.
         } else if (noStudentPhone && cands.length && !inWait && !studentOut) {
           // No (valid) student phone, but a linked parent has one → remind through the parent
           // (any audience; at least one number is enough). Test Mode: the parent must be on the Test list.
           escalate(true);
           flow.phoneFallback = true;
+        } else if (inWait && waitText) {
+          st.status = 'waiting'; st.status_detail = waitText; counts.waiting++;
         } else if (inWait) {
           st.status = 'waiting'; st.status_detail = `Rechecking at ${fmtLocal(Date.parse(st.attention_since) + waitMs)} (SMS window)`; counts.waiting++;
           st.next_action_at = new Date(Date.parse(st.attention_since) + waitMs).toISOString();
@@ -604,7 +862,7 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
           const g = gate(rec, st, settings.studentAttemptsPerDay, tz);
           if (g !== 'stop') {
             const sStage = flow.roundAttempts ? 'student_second' : (flow.rounds ? 'student_recheck' : 'student_first');
-            st.status = 'due'; st.status_detail = req ? `Due — requested by Prep365 (${req.event_id})` : ({ student_second: 'Due — call after no answer', student_recheck: 'Due — still behind after the progress recheck', student_first: 'Due — first call' })[sStage];
+            st.status = 'due'; st.status_detail = req ? (String(req.event_id).startsWith('ac:') ? 'Due — follow-up (Prep365 sent SMS + email)' : `Due — requested by Prep365 (${req.event_id})`) : ({ student_second: 'Due — call after no answer', student_recheck: 'Due — still behind after the progress recheck', student_first: 'Due — first call' })[sStage];
             due.push({ rec, kids: [s], st, req, ...g, stage: sStage });
           } else if (req && st.status === 'deferred' && req.status !== 'deferred') await setRequest(req.request_id, { status: 'deferred', reason: st.status_detail });
         }
@@ -615,12 +873,14 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
           const why = flow.progressAt && (!flow.lastCallAt || flow.progressAt > flow.lastCallAt) ? flow.progressNote
             : st.stage === 'parent_monitoring' ? 'Parent informed' : `Student ${flow.lastOutcome === 'completed' ? 'reached' : 'not reached'}`;
           st.status_detail = `${why} — progress recheck ${fmtLocal(st.recheck_at)}`;
+          // Day 2–3: no calls. A Prep365 request now is not dialed (the follow-up timeline decides).
+          if (req) await setRequest(req.request_id, { status: 'cancelled', reason: `Follow-up already in progress — no calls until the progress recheck (${fmtLocal(st.recheck_at)})` });
         } else if (studentOut) {
           st.stage = 'needs_counselor'; st.escalation_status = 'cancelled';
         } else if (st.stage === 'parent_monitoring') {
           if (flow.parentAttempts < (flow.phoneFallback ? MAX_STUDENT_ROUNDS : settings.parentMaxCalls) && cands.length) escalate(flow.direct, true);
           else { st.stage = 'needs_counselor'; st.escalation_status = cands.length ? 'exhausted' : 'no_parent'; }
-        } else if (parentPath && cands.length) {
+        } else if (parentPath && cands.length && (settings.audience === 'parents' || (flow.rounds || 0) >= STUDENT_CALLS_BEFORE_PARENT)) {
           escalate(false);
         } else if (mode === 'test' && parentPath === false && settings.audience !== 'students' && (parentsByStudent.get(sid) || []).some(p => p.callable)) {
           st.status = 'escalation_due'; st.escalation_status = 'waiting_test_list'; counts.escalated++;
@@ -631,7 +891,7 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
           if (st.stage === 'student_calling') Object.assign(flow, { roundAttempts: 0, nextAttemptAt: null });
         } else if (flow.rounds < MAX_STUDENT_ROUNDS && sAllowed) {
           st.stage = 'student_calling'; Object.assign(flow, { roundAttempts: 0, nextAttemptAt: null });
-          st.status = 'due_next'; st.status_detail = 'Still behind after the progress recheck — calling again';
+          st.status = 'due_next'; st.status_detail = 'No progress on the original activities after 3 days — 2nd student call';
         } else {
           st.stage = 'needs_counselor';
         }
@@ -640,6 +900,14 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
         flow.parentKeys = cands.map(p => p.key);
         flow.parentKey = cands.length ? cands[flow.parentAttempts % cands.length].key : null;
         const pr = flow.parentKey ? parents.find(p => p.key === flow.parentKey) : null;
+        // Prep365 asked for the STUDENT but the call goes to the parent (no student phone):
+        // the same request (SMS + email already sent) carries over — no second notification.
+        if (req && pr && flow.phoneFallback && !requests.has(pr.key)) {
+          requests.set(pr.key, { ...req, recipient_key: pr.key });
+          await setRequest(req.request_id, { recipient_key: pr.key, reason: 'No student phone — calling the linked parent' });
+        } else if (req && !flow.phoneFallback) {
+          await setRequest(req.request_id, { status: 'cancelled', reason: 'Follow-up is with the parent now (after the 2nd student call)' });
+        }
         if (studentOut) { st.stage = 'needs_counselor'; st.escalation_status = 'cancelled'; }
         else {
           st.status = 'escalated'; counts.escalated++;
@@ -700,20 +968,22 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
       };
       const anyFollowUp = escalatedKids.some(k => (next.get('s:' + k.student?.id)?.flow?.parentAttempts || 0) > 0);
       // Production: a parent reached only because the child has no phone is allowed for any audience.
-      const fallbackOnly = !req && escalatedKids.length > 0 && escalatedKids.every(k => next.get('s:' + k.student?.id)?.flow?.phoneFallback);
+      const fallbackOnly = escalatedKids.length > 0 && escalatedKids.every(k => next.get('s:' + k.student?.id)?.flow?.phoneFallback);
       const pAllowed = parentAllowed(settings, rec.key) || (mode === 'production' && fallbackOnly);
       if (!pAllowed) {
         st.status = 'not_selected'; st.status_detail = mode === 'test' ? 'Not on the Test list' : `Production calls: ${settings.audience}`;
         if (req) await setRequest(req.request_id, { status: 'rejected', reason: st.status_detail });
       } else if (prev && prev.status === 'dial_failed' && now - Date.parse(prev.updated_at) < DIAL_RETRY_MS) {
         st.status = 'dial_failed'; st.status_detail = prev.status_detail; st.updated_at = prev.updated_at;
+      } else if (req && holdFor(req, st, CW.checkContactWindow(rec.phone, now, req?.payload?.timeZone || null).zones[0])) {
+        // SMS + email sent by Prep365 — the call is placed exactly 2 minutes after the dispatch.
       } else if (nextTry && Date.parse(nextTry) > now.getTime() && !req) {
         st.status = 'retry_scheduled'; counts.retryScheduled++;
         st.status_detail = `Didn't answer — next try ${fmtLocal(nextTry, CW.checkContactWindow(rec.phone, now).zones[0])}`;
       } else {
         const g = gate(rec, st, T.parentPerDay, req?.payload?.timeZone || null);
         if (g !== 'stop') {
-          st.status = 'due'; st.status_detail = req ? `Due — requested by Prep365 (${req.event_id})` : (anyFollowUp ? 'Due — parent follow-up' : 'Due — parent call');
+          st.status = 'due'; st.status_detail = req ? (String(req.event_id).startsWith('ac:') ? 'Due — follow-up (Prep365 sent SMS + email)' : `Due — requested by Prep365 (${req.event_id})`) : (anyFollowUp ? 'Due — parent follow-up' : 'Due — parent call');
           due.push({ rec, kids: escalatedKids, st, req, ...g, stage: anyFollowUp ? 'parent_followup' : 'parent_escalation' });
         } else if (req && st.status === 'deferred' && req.status !== 'deferred') await setRequest(req.request_id, { status: 'deferred', reason: st.status_detail });
       }
@@ -724,8 +994,20 @@ async function runOnce({ sync = true, trigger = 'schedule', now: nowOverride = n
     // Students who dropped out of the synced list / no longer flagged → resolved.
     for (const [key, prev] of states) {
       if (seen.has(key) || next.has(key) || prev.status === 'resolved' || (scope && !scope(key))) continue;
+      if (missingActive.has(key)) continue;   // open follow-up, current data unavailable this run → keep as is
       next.set(key, resolvedRow(prev, iso, 'No longer needs attention'));
       counts.resolved++;
+    }
+
+    // Production: every call goes out 2 minutes after Prep365's SMS + email. Calls Prep365 asked
+    // for (req) carry that; our own follow-ups first ask Prep365 to send them (no dial now).
+    if (mode === 'production' && followUpNotify()) {
+      for (let i = due.length - 1; i >= 0; i--) {
+        if (due[i].req) continue;
+        const [d] = due.splice(i, 1);
+        await requestNotification(d, asks, now, mode, enabled);
+        counts.waiting++;
+      }
     }
 
     // Prep365 requests first, then parents being escalated, then oldest attention.
@@ -906,8 +1188,12 @@ async function checkBeforeDial(lead) {
       if (!kids.length) return { ok: false, reason: 'activity completed' };
       const st = (await loadStates([key])).get(key);
       if (st && st.stage && st.stage !== 'student_calling') return { ok: false, reason: `no longer due (${st.stage})` };
-      // Recheck right before dialing: the reminder mentions only what is still pending now.
-      const focus = R.codesOf(kids[0], settings.enabledReasons);
+      // Recheck right before dialing: the reminder mentions only what is still pending now —
+      // and, in a follow-up, only the categories of the ORIGINAL activities (a different
+      // pending activity is not part of this follow-up).
+      let focus = R.codesOf(kids[0], settings.enabledReasons);
+      const orig = st?.flow?.called && Array.isArray(st.flow.items) ? st.flow.items : null;
+      if (orig) focus = focus.filter(c => R.itemsOf(kids[0], [c]).some(i => orig.includes(i)));
       if (!focus.length) return { ok: false, reason: 'activity completed' };
       const fresh = await prep365Calling.upsertRecipientLead(rec, kids, lead.campaign_id, { prep365Automation: auto, prep365Focus: focus, prep365Escalation: null });
       lead.qualification = fresh.qualification;
@@ -1351,8 +1637,17 @@ async function getRecording(id) {
 async function receiveRequest(body = {}) {
   const eventId = String(body.eventId || body.event_id || '').trim();
   if (!eventId || eventId.length > 200) throw err('eventId is required', 400);
+  const now = new Date();
+  const note = readNotification(body, now);
   const { data: existing } = await supabase.from('prep365_automation_requests').select('*').eq('event_id', eventId).maybeSingle();
-  if (existing) return { status: existing.status, requestId: existing.request_id, eventId, reason: existing.reason, recipientKey: existing.recipient_key, duplicate: true };
+  // Our own follow-up ask ("ac:…"): Prep365 confirms its SMS + email → call 2 minutes after the dispatch.
+  // A request held because SMS + email failed may be resent with the same eventId after a successful dispatch.
+  if (existing && note.reported && ['awaiting_notification', 'notify_failed'].includes(existing.status)) {
+    const v = await applyNotification(existing, note, now.toISOString());
+    logger.info(`[P365-AUTO] request ${eventId}: SMS ${note.sms || '-'}, email ${note.email || '-'} → ${v.status}${v.callAt ? ' (call ' + v.callAt + ')' : ''}`);
+    return { status: v.status, requestId: existing.request_id, eventId, reason: v.reason, recipientKey: existing.recipient_key, callAt: v.callAt };
+  }
+  if (existing) return { status: existing.status, requestId: existing.request_id, eventId, reason: existing.reason, recipientKey: existing.recipient_key, callAt: existing.payload?.callAt || null, duplicate: true };
 
   const settings = await getSettings();
   if (!settings) throw err('Automation is not set up', 503);
@@ -1381,18 +1676,31 @@ async function receiveRequest(body = {}) {
     key = rec.key;
     if (type === 'student' && !studentAllowed(settings, key)) return ['rejected', settings.testMode ? 'Test Mode: recipient is not on the Test list' : `Production calls: ${settings.audience}`];
     if (type === 'parent' && !parentAllowed(settings, key)) return ['rejected', settings.testMode ? 'Test Mode: recipient is not on the Test list' : `Production calls: ${settings.audience}`];
-    if (!rec.callable) return ['rejected', rec.blockedDetail];
+    let dial = rec;
+    if (!rec.callable && type === 'student' && ['no_phone', 'invalid_phone'].includes(rec.blockedReason)) {
+      // No (valid) student phone → the call goes to a callable linked parent (same request, no new SMS / email).
+      dial = parents.find(p => p.studentIds.includes(studentId) && p.callable && (!settings.testMode || parentAllowed(settings, p.key))) || rec;
+    }
+    if (!dial.callable) return ['rejected', rec.blockedDetail];
     if (!R.childrenNeedingAttention(rec, settings.enabledReasons).length) return ['rejected', 'No pending activity for an enabled reason'];
-    const win = CW.checkContactWindow(rec.phone, new Date(), body.timeZone || body.recipientTimezone || null);
+    const st = (await loadStates([key])).get(key);
+    if (st && ['monitoring', 'parent_monitoring'].includes(st.stage) && st.flow?.mode === (settings.testMode ? 'test' : 'production')
+      && st.recheck_at && Date.parse(st.recheck_at) > Date.now()) {
+      return ['rejected', `Follow-up already in progress — no calls until the progress recheck (${fmtLocal(st.recheck_at)})`];
+    }
+    const win = CW.checkContactWindow(dial.phone, new Date(), body.timeZone || body.recipientTimezone || null);
     if (!win.supported) return ['rejected', 'Automated calls are only placed to US and India numbers'];
     if (!win.ok) return ['deferred', `Outside calling hours (${win.localTimes.join(' / ')}) — will call in the next window`];
     return ['accepted', ''];
   };
   [status, reason] = await decide();
+  [status, reason] = notificationVerdict(note, status, reason);
+  const callAt = ['accepted', 'deferred'].includes(status) && note.reported ? note.callAt : null;
 
   const { data: row, error } = await supabase.from('prep365_automation_requests').insert({
     event_id: eventId, recipient_key: key, recipient_type: type, student_id: studentId || null, status, reason,
     payload: {
+      notification: notificationRecord(note), callAt,
       recipientType: type, studentId, parentId: body.parentId || null, linkedStudentIds: body.linkedStudentIds || [],
       timeZone: body.timeZone || body.recipientTimezone || null, reason: body.reason || body.callingReason || null,
       activities: body.activities || body.incompleteActivities || null, deadline: body.deadline || null,
@@ -1404,8 +1712,11 @@ async function receiveRequest(body = {}) {
     throw new Error(error.message);
   }
   logger.info(`[P365-AUTO] request ${eventId} (${type} ${studentId}) → ${status}${reason ? ': ' + reason : ''}`);
-  if (status === 'accepted') runSoon('request:' + eventId, 3000);
-  return { status, requestId: row.request_id, eventId, reason, recipientKey: key };
+  if (status === 'accepted') {
+    if (callAt && Date.parse(callAt) > Date.now()) scheduleAt(row.request_id, callAt, 'request:' + eventId);
+    else runSoon('request:' + eventId, 3000);
+  }
+  return { status, requestId: row.request_id, eventId, reason, recipientKey: key, callAt };
 }
 
 // ── Call history (one authoritative record per call) ────────────────────────
@@ -1880,5 +2191,8 @@ module.exports = {
   receiveRequest, getResults, getCallHistory, getCall, syncPending, retrySync, toRecord, signatureOf,
   recordManualCall, attachLead, cancelManual, onRecording, getRecording, start, stop,
   backfillSheet,
-  _internal: { toSettings, timers, followUpFor, announcementRecord, ensureRecording, toRecord, postToPrep365, writeSheetRow, sheetTexts },   // offline tests only
+  _internal: {   // offline tests only
+    toSettings, timers, followUpFor, announcementRecord, ensureRecording, toRecord, postToPrep365, writeSheetRow, sheetTexts,
+    readNotification, notificationVerdict, setNotifyTransport: fn => { notifyTransport = fn; },
+  },
 };
